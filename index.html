@@ -90,6 +90,10 @@ header h1{font-size:18px;font-weight:800;margin:0;flex:1;letter-spacing:.02em;wh
 .row.inb{border-left:6px solid var(--ink);padding-left:10px}
 .pin.grp{width:auto;padding:0 9px;border-radius:9px;font-size:12px;white-space:nowrap}
 .pin.grp.next{width:auto;height:34px;margin:-2px 0;font-size:14px}
+.bchips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.bchips button{min-width:54px;min-height:48px;padding:4px 8px;border-radius:10px;border:1.5px solid #c8c8c8;background:#fff;color:#111;font-weight:900;font-size:18px;line-height:1.1}
+.bchips button small{display:block;font-size:10px;font-weight:600;opacity:.75}
+.bchips button[aria-pressed=true]{background:var(--red);border-color:var(--red);color:#fff}
 .pal{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 4px}
 .pal .pp{font-size:17px;min-height:44px;cursor:pointer}
 .item .hd{display:flex;align-items:center;gap:8px}
@@ -246,6 +250,7 @@ function dayLabel(d){
   if(a.length===7)return '毎日';if(k==='12345')return '平日';if(k==='123456')return '月〜土';if(k==='06')return '土日';if(!a.length)return '配達日なし';
   return a.map(i=>DAYS[i]).join('');
 }
+const bLabel=b=>/^[A-Z]$/.test(b)?'マンション '+b:b;
 const sameB=(a,b)=>!!(a&&b&&a.bld&&a.bld===b.bld);
 function groups(list){const g=[];list.forEach((h,i)=>{const last=g[g.length-1];if(h.bld&&last&&last.bld===h.bld)last.hs.push(h);else g.push({bld:h.bld||'',hs:[h],i})});return g}
 const papersBig=list=>`<span class="pps">${list.map(i=>`<span class="pp" style="${paperStyle(i.p)}">${esc(i.p||'(新聞名なし)')}${i.n>1?`<b>×${i.n}</b>`:''}</span>`).join('')}</span>`;
@@ -470,7 +475,7 @@ function renderList(){
     const inB=!!g.bld;
     if(inB){
       const left=g.hs.filter(x=>!isDone(x.id)).length,rng=g.hs.length>1?`${g.i+1}〜${g.i+g.hs.length}番`:`${g.i+1}番`;
-      html+=`<li class="bhead"><span>${esc(g.bld)}</span><small>${rng}・${edit?g.hs.length+'部屋':isToday()?`残り ${left} / ${g.hs.length}`:g.hs.length+'軒'}</small>${edit?`<button class="sm" data-addroom="${esc(g.hs[g.hs.length-1].id)}">＋部屋</button>`:''}</li>`;
+      html+=`<li class="bhead"><span>${esc(bLabel(g.bld))}</span><small>${rng}・${edit?g.hs.length+'部屋':isToday()?`残り ${left} / ${g.hs.length}`:g.hs.length+'軒'}</small>${edit?`<button class="sm" data-addroom="${esc(g.hs[g.hs.length-1].id)}">＋部屋</button>`:''}</li>`;
     }
     g.hs.forEach((h,k)=>{const i=g.i+k;
       if(edit){html+=`<li class="row ${items(h).length?'':'off'} ${inB?'inb':''}" data-id="${esc(h.id)}">
@@ -534,9 +539,10 @@ function openForm(id,latlng,opt={}){
   editing=h?{id:h.id,lat:h.lat,lng:h.lng,items:h.items.map(i=>({...i,d:[...i.d]}))}
     :{id:null,lat:latlng.lat,lng:latlng.lng,items:[]};
   const max=S.houses.length+(h?0:1),blds=[...new Set(S.houses.map(x=>x.bld).filter(Boolean))];
-  $('#sheetBox').innerHTML=`<h2>${h?'家の情報を編集':opt.bld?esc(opt.bld)+' に部屋を追加':'家を追加'}</h2>
+  $('#sheetBox').innerHTML=`<h2>${h?'家の情報を編集':opt.bld?esc(bLabel(opt.bld))+' に部屋を追加':'家を追加'}</h2>
     <label class="f">名前・表札（マンションは部屋番号も）<input id="fName" value="${esc(h?h.name:'')}" placeholder="例：山田　/　305 山田" autocomplete="off"></label>
-    <label class="f">建物名（マンション・アパートのときだけ）<input id="fBld" list="bldList" value="${esc(h?h.bld||'':opt.bld||'')}" placeholder="例：〇〇マンション" autocomplete="off"><datalist id="bldList">${blds.map(b=>`<option value="${esc(b)}">`).join('')}</datalist></label>
+    <div class="f" style="margin-bottom:12px;font-size:14px;font-weight:700">マンション・アパート（一軒家なら「なし」）
+      <input type="hidden" id="fBld" value="${esc(h?h.bld||'':opt.bld||'')}"><div class="bchips" id="bChips"></div></div>
     <label class="f">メモ（目印・注意）<textarea id="fNote" placeholder="例：ポストは裏口。犬あり">${esc(h?h.note||'':'')}</textarea></label>
     <div class="f" style="margin-bottom:12px;font-size:14px;font-weight:700">配達の順番（1〜${max}）
       <div class="posrow"><button type="button" class="sm" data-pm="-1" aria-label="順番を前へ">−</button><input id="fPos" type="number" inputmode="numeric" min="1" max="${max}" value="${pos}"><button type="button" class="sm" data-pm="1" aria-label="順番を後ろへ">＋</button></div>
@@ -545,7 +551,13 @@ function openForm(id,latlng,opt={}){
     <h3 style="font-size:13px;color:var(--sub)">タップして新聞を追加</h3>
     <div class="pal">${PAPERS.map(p=>`<button type="button" class="pp" data-addp="${esc(p)}" style="${paperStyle(p)}">${esc(p)}</button>`).join('')}</div>
     <div class="btns">${h?'<button class="btn danger" id="fDel">削除</button>':''}<button class="btn" id="fCancel">やめる</button><button class="btn pri" id="fSave">保存</button></div>`;
-  drawItems();posInfo();openSheet();
+  drawItems();drawBld();posInfo();openSheet();
+}
+function drawBld(){ // A〜H のボタン＋今ある建物
+  const cur=$('#fBld').value,used=[...new Set(S.houses.map(x=>x.bld).filter(Boolean))];
+  const names=[...'ABCDEFGH'.split(''),...used.filter(b=>!/^[A-H]$/.test(b))];
+  const info=b=>{const hs=S.houses.filter(x=>x.bld===b&&x.id!==editing.id);if(!hs.length)return '新しい';const a=S.houses.indexOf(hs[0])+1,z=S.houses.indexOf(hs[hs.length-1])+1;return a===z?a+'番':a+'〜'+z+'番'};
+  $('#bChips').innerHTML=`<button type="button" data-bsel="" aria-pressed="${!cur}">なし</button>`+names.map(b=>`<button type="button" data-bsel="${esc(b)}" aria-pressed="${cur===b}">${esc(b)}<small>${info(b)}</small></button>`).join('');
 }
 function drawItems(){
   $('#fItems').innerHTML=editing.items.length?editing.items.map((it,k)=>`<div class="item" data-k="${k}">
@@ -558,7 +570,6 @@ function drawItems(){
 }
 $('#sheetBox').addEventListener('input',e=>{
   if(e.target.id==='fPos'){clearTimeout(posT);posT=setTimeout(posInfo,600);return}
-  if(e.target.id==='fBld'&&editing&&!editing.id){const v=e.target.value.trim(),hs=S.houses.filter(x=>x.bld===v);if(v&&hs.length){$('#fPos').value=S.houses.indexOf(hs[hs.length-1])+2;posInfo()}return}
   const it=e.target.closest('.item');if(!it||!editing)return;
   const o=editing.items[+it.dataset.k],f=e.target.dataset.f;
   if(f==='p')o.p=e.target.value.trim();if(f==='n')o.n=Math.max(1,parseInt(e.target.value)||1);if(f==='s')o.s=e.target.value;
@@ -571,6 +582,8 @@ $('#sheetBox').addEventListener('click',async e=>{
   if(b.dataset.q&&o){o.d={all:[0,1,2,3,4,5,6],wk:[1,2,3,4,5],ms:[1,2,3,4,5,6],ss:[0,6],sun:[0],none:[]}[b.dataset.q];drawItems();return}
   if(b.dataset.qd&&o){o.n=Math.max(1,o.n+(+b.dataset.qd));drawItems();return}
   if(b.dataset.addp&&editing){editing.items.push({p:b.dataset.addp,n:1,s:'朝',d:[0,1,2,3,4,5,6]});drawItems();const last=$('#fItems').lastElementChild;last&&last.scrollIntoView({block:'nearest',behavior:'smooth'});return}
+  if(b.dataset.bsel!=null&&editing){const v=b.dataset.bsel;$('#fBld').value=v;drawBld();
+    const hs=S.houses.filter(x=>x.bld===v&&x.id!==editing.id);if(v&&hs.length&&!editing.id){$('#fPos').value=S.houses.indexOf(hs[hs.length-1])+2;posInfo()}return}
   if(b.dataset.pm&&editing){$('#fPos').value=(parseInt($('#fPos').value)||1)+(+b.dataset.pm);posInfo();return}
   if(b.dataset.rm!=null){editing.items.splice(+b.dataset.rm,1);drawItems();return}
   switch(b.id){
@@ -664,8 +677,9 @@ function gpsStart(){
   follow=true;pausedAt=null;gpsUi();toast('現在地を追いかけます。画面はつけたままにしてください');
   watchId=navigator.geolocation.watchPosition(p=>{
     const first=!me;me={lat:p.coords.latitude,lng:p.coords.longitude,acc:Math.round(p.coords.accuracy)};lastFix=Date.now();
-    if(!follow&&S.set.autoFollow&&mode==='deliver'&&pausedAt&&dist(pausedAt,me)>=Math.max(25,me.acc)){follow=true;pausedAt=null;gpsUi();toast('動き出したので現在地に戻ります');map.setView([me.lat,me.lng],Math.max(map.getZoom(),17))}
-    else if(!follow&&(!pausedAt||mode!=='deliver'))pausedAt={...me}; // 編集中は自動で戻らない
+    const busy=$('#sheet').classList.contains('show')||!!seg;
+    if(!follow&&S.set.autoFollow&&!busy&&pausedAt&&dist(pausedAt,me)>=Math.max(25,me.acc)){follow=true;pausedAt=null;gpsUi();toast('動き出したので現在地に戻ります');map.setView([me.lat,me.lng],Math.max(map.getZoom(),17))}
+    else if(!follow&&(!pausedAt||busy))pausedAt={...me}; // 入力中・道の手直し中は自動で戻らない
     drawMe();if(first)map.setView([me.lat,me.lng],Math.max(map.getZoom(),18));else if(follow)map.panTo([me.lat,me.lng],{animate:true});
     checkNear();
   },err=>{
@@ -695,7 +709,7 @@ function checkNear(){
   }
   const h=cand.h,n=r.indexOf(h)+1;
   if(S.set.auto&&!h.bld&&me.acc<=Math.max(rad*2,20)&&!skipAuto.has(h.id)){B.classList.remove('show');setDone(h.id,true);return}
-  B.innerHTML=`<p>${papersBig(items(h))}<b>${n}番 ${h.bld?esc(h.bld)+' ':''}${esc(nm(h,n))}</b> の近くです<small>約${Math.round(cand.d)}m（誤差 ±${me.acc}m）</small></p><button class="big" data-done="${esc(h.id)}">完了</button>`;
+  B.innerHTML=`<p>${papersBig(items(h))}<b>${n}番 ${h.bld?esc(bLabel(h.bld))+' ':''}${esc(nm(h,n))}</b> の近くです<small>約${Math.round(cand.d)}m（誤差 ±${me.acc}m）</small></p><button class="big" data-done="${esc(h.id)}">完了</button>`;
   B.classList.add('show');
 }
 

@@ -133,6 +133,16 @@ header h1{font-size:18px;font-weight:800;margin:0;flex:1;letter-spacing:.02em;wh
 .bchips button[aria-pressed=true]{background:var(--red);border-color:var(--red);color:#fff}
 .pal{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 4px}
 .pal .pp{font-size:17px;min-height:44px;cursor:pointer}
+.pal .padd{border-style:dashed;color:var(--ink);background:transparent}
+.newp{border:2px dashed var(--line);border-radius:12px;padding:10px;margin:6px 0 4px}
+.newp input[type=text]{width:100%;font-size:17px;padding:10px;border:1.5px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
+.newp .sw{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.newp .sw button{width:40px;height:40px;border-radius:50%;border:3px solid rgba(128,128,128,.45)}
+.newp .sw button[aria-pressed=true]{border-color:var(--ink);box-shadow:0 0 0 2px var(--bg) inset}
+.newp .ol{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:700}
+.newp .ol input{width:22px;height:22px}
+.newp .pv{margin-top:8px;font-size:13px;color:var(--sub);display:flex;align-items:center;gap:8px}
+.cpl{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)}.cpl .pp{flex:none}.cpl small{flex:1;color:var(--sub);font-size:12px}
 .item .hd{display:flex;align-items:center;gap:8px}
 .item .hd .pp{font-size:21px}
 .qtyc{display:flex;align-items:center;gap:4px;margin-left:auto}
@@ -195,7 +205,7 @@ textarea{resize:vertical;min-height:64px}
 #dlg{position:fixed;inset:0;z-index:2500;background:rgba(0,0,0,.5);display:none;align-items:center;justify-content:center;padding:20px}
 #dlg.show{display:flex}
 #dlg .box{background:var(--bg);border-radius:16px;padding:18px;max-width:420px;width:100%}
-#dlg p{margin:0;font-size:16px;line-height:1.6}
+#dlg p{margin:0;font-size:16px;line-height:1.6;white-space:pre-line}
 #dlg .btn{flex:1}
 #toast{position:fixed;left:50%;width:max-content;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:3000;background:var(--ink);color:var(--bg);padding:10px 14px;border-radius:12px;display:none;align-items:center;gap:12px;font-size:15px;max-width:92vw;box-shadow:0 4px 16px rgba(0,0,0,.3)}
 #toast.show{display:flex}
@@ -246,7 +256,12 @@ const DAYS=['日','月','火','水','木','金','土'];
 const PAPERS=['アサヒ','アサヒ（ヌキ）','日経','日経（ヌキ）','東京','東京（ヌキ）','日ス','日ス（チラシ）','MJ','JT','千葉','農業','繊研','小生'];
 // 新聞ごとの色。（ヌキ）（チラシ）は同じ色の枠だけ表示
 const PCOL={'アサヒ':'#d81b3c','日経':'#1d5fd0','東京':'#1e8a4c','日ス':'#ef7d00','MJ':'#8e3fd0','JT':'#00939f','千葉':'#c2187a','農業':'#557300','繊研':'#8d5a2b','小生':'#e0a800'};
-function paperStyle(p){const base=String(p||'').replace(/（.*$/,''),c=PCOL[base];if(!c)return '';return /（/.test(p)?`color:${c};border-color:${c};border-width:3px;background:transparent`:`background:${c};border-color:${c};color:${base==='小生'?'#111':'#fff'}`}
+const CCOL=['#d81b3c','#1d5fd0','#1e8a4c','#ef7d00','#8e3fd0','#00939f','#c2187a','#557300','#8d5a2b','#e0a800','#5a5a5a','#111111','#e85d9a','#4fa3e0','#7fbf3f','#a0522d'];
+const lightC=c=>{const n=parseInt(c.slice(1),16),r=n>>16,g=n>>8&255,b=n&255;return r*.299+g*.587+b*.114>165};
+const customs=()=>S&&S.set&&Array.isArray(S.set.custom)?S.set.custom:[];
+const allPapers=()=>[...PAPERS,...customs().map(c=>c.n)];
+function paperStyle(p){const cu=customs().find(c=>c.n===p);if(cu)return cu.o?`color:${cu.c};border-color:${cu.c};border-width:3px;background:transparent`:`background:${cu.c};border-color:${cu.c};color:${lightC(cu.c)?'#111':'#fff'}`;
+  const base=String(p||'').replace(/（.*$/,''),c=PCOL[base];if(!c)return '';return /（/.test(p)?`color:${c};border-color:${c};border-width:3px;background:transparent`:`background:${c};border-color:${c};color:${base==='小生'?'#111':'#fff'}`}
 const TILES={
   osm:{url:'https://tile.openstreetmap.org/{z}/{x}/{y}.png',o:{maxZoom:20,maxNativeZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}},
   gsi:{url:'https://cyberjapandata.gsi.go.jp/xyz/std/{z}/{x}/{y}.png',o:{maxZoom:20,maxNativeZoom:18,attribution:'<a href="https://maps.gsi.go.jp/development/ichiran.html">国土地理院</a>'}}
@@ -264,6 +279,7 @@ function fix(s){
   {const n=s.houses.length;s.houses=s.houses.filter(h=>!/^お試し /.test(h.name||''));if(s.houses.length<n){const ids=new Set(s.houses.map(h=>h.id));for(const k of Object.keys(s.paths||{})){const[a,b]=k.split('>');if(!ids.has(a)||!ids.has(b))delete s.paths[k]}s._cleaned=n-s.houses.length}}
   s.set=Object.assign({radius:15,auto:false,hide:false,tiles:'osm',center:null,profile:'car',routeOk:false,autoFollow:true,autoPath:true},s.set||{});
   s.set.profile='car'; // 移動はバイクのみ
+  s.set.custom=Array.isArray(s.set.custom)?s.set.custom.filter(c=>c&&c.n&&/^#[0-9a-f]{6}$/i.test(c.c)):[];
   s.done=s.done&&typeof s.done==='object'?s.done:{};
   s.paths=s.paths&&typeof s.paths==='object'?s.paths:{};
   s.skip=s.skip&&typeof s.skip==='object'?s.skip:{};
@@ -679,10 +695,24 @@ function openForm(id,latlng,opt={}){
     <div class="f" style="margin-bottom:12px;font-size:14px;font-weight:700">休止（入院・旅行など）<div id="fStop"></div></div>
     <h3>配る新聞</h3><div id="fItems"></div>
     <h3 style="font-size:13px;color:var(--sub)">タップして新聞を追加</h3>
-    <div class="pal">${PAPERS.map(p=>`<button type="button" class="pp" data-addp="${esc(p)}" style="${paperStyle(p)}">${esc(p)}</button>`).join('')}</div>
+    <div class="pal" id="pal"></div><div id="newp"></div>
     <div class="btns">${h?'<button class="btn danger" id="fDel">削除</button>':''}<button class="btn" id="fCancel">やめる</button><button class="btn pri" id="fSave">保存</button></div>`;
-  drawItems();drawBld();drawStop();posInfo();openSheet();
+  drawItems();drawBld();drawStop();drawPal();posInfo();openSheet();
 }
+let npC=CCOL[0];
+function drawPal(){$('#pal').innerHTML=allPapers().map(p=>`<button type="button" class="pp" data-addp="${esc(p)}" style="${paperStyle(p)}">${esc(p)}</button>`).join('')+'<button type="button" class="pp padd" id="pNew">＋ その他</button>'}
+function drawNewP(open){
+  const box=$('#newp');if(!open){box.innerHTML='';return}
+  const nm0=$('#npName')?$('#npName').value:'',o0=$('#npO')?$('#npO').checked:false;
+  box.innerHTML=`<div class="newp"><input type="text" id="npName" maxlength="12" placeholder="新聞の名前（例：読売、読売（ヌキ））" value="${esc(nm0)}" autocomplete="off">
+    <div class="sw">${CCOL.map(c=>`<button type="button" data-npc="${c}" style="background:${c}" aria-pressed="${c===npC}" aria-label="色 ${c}"></button>`).join('')}</div>
+    <label class="ol"><input type="checkbox" id="npO" ${o0?'checked':''}>枠だけにする（ヌキ・チラシ用）</label>
+    <div class="pv">見本：<span class="pp" id="npPv"></span></div>
+    <div class="btns" style="margin-top:8px"><button type="button" class="btn" id="npCancel">やめる</button><button type="button" class="btn pri" id="npAdd">追加して選ぶ</button></div></div>`;
+  npPrev();
+}
+function npPrev(){const pv=$('#npPv');if(!pv)return;const n=$('#npName').value.trim()||'新聞名',o=$('#npO').checked;pv.textContent=n;
+  pv.style.cssText=o?`color:${npC};border-color:${npC};border-width:3px;background:transparent`:`background:${npC};border-color:${npC};color:${lightC(npC)?'#111':'#fff'}`}
 function drawStop(){
   const s=editing.stop;
   $('#fStop').innerHTML=!s?`<div class="stq"><button type="button" data-st="open">期間を決めずに休止</button><button type="button" data-st="tmr">明日だけ休み</button><button type="button" data-st="range">日付を決めて休止</button></div>`
@@ -708,6 +738,7 @@ function drawItems(){
 }
 $('#sheetBox').addEventListener('input',e=>{
   if(e.target.id==='fPos'){clearTimeout(posT);posT=setTimeout(posInfo,600);return}
+  if(e.target.id==='npName'||e.target.id==='npO'){npPrev();return}
   const it=e.target.closest('.item');if(!it||!editing)return;
   const o=editing.items[+it.dataset.k],f=e.target.dataset.f;
   if(f==='p')o.p=e.target.value.trim();if(f==='n')o.n=Math.max(1,parseInt(e.target.value)||1);if(f==='s')o.s=e.target.value;
@@ -723,6 +754,16 @@ $('#sheetBox').addEventListener('click',async e=>{
   if(b.dataset.wd!=null&&o){const d=+b.dataset.wd,i=o.d.indexOf(d);i<0?o.d.push(d):o.d.splice(i,1);b.setAttribute('aria-pressed',i<0);return}
   if(b.dataset.q&&o){o.d={all:[0,1,2,3,4,5,6],wk:[1,2,3,4,5],ms:[1,2,3,4,5,6],ss:[0,6],sun:[0],none:[]}[b.dataset.q];drawItems();return}
   if(b.dataset.qd&&o){o.n=Math.max(1,o.n+(+b.dataset.qd));drawItems();return}
+  if(b.id==='pNew'){drawNewP(true);$('#npName').focus();$('#newp').scrollIntoView({block:'nearest',behavior:'smooth'});return}
+  if(b.dataset.npc){npC=b.dataset.npc;b.parentNode.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));npPrev();return}
+  if(b.id==='npCancel'){drawNewP(false);return}
+  if(b.id==='npAdd'&&editing){const n=$('#npName').value.trim().replace(/\s+/g,' ');
+    if(!n){toast('新聞の名前を入れてください');$('#npName').focus();return}
+    if(!allPapers().includes(n)){S.set.custom.push({n,c:npC,o:$('#npO').checked});save();toast(`「${n}」を追加しました`)}
+    editing.items.push({p:n,n:1,s:'朝',d:[0,1,2,3,4,5,6]});drawNewP(false);drawPal();drawItems();
+    const last=$('#fItems').lastElementChild;last&&last.scrollIntoView({block:'nearest',behavior:'smooth'});return}
+  if(b.dataset.cdel!=null){const c=S.set.custom[+b.dataset.cdel];if(!c)return;const used=S.houses.filter(h=>h.items.some(i=>i.p===c.n)).length;
+    if(await ask(`「${c.n}」を新聞の一覧から消しますか？${used?`\n配っている家が ${used} 軒あります。その家の新聞は残りますが、色はグレーになります。`:''}`,'消す')){S.set.custom.splice(+b.dataset.cdel,1);save();render();openSettings();toast('消しました')}return}
   if(b.dataset.addp&&editing){editing.items.push({p:b.dataset.addp,n:1,s:'朝',d:[0,1,2,3,4,5,6]});drawItems();const last=$('#fItems').lastElementChild;last&&last.scrollIntoView({block:'nearest',behavior:'smooth'});return}
   if(b.dataset.badd&&editing){const i=+b.dataset.badd;bCount=i+1;$('#fBld').value=bName(i);drawBld();toast('マンション '+bName(i)+' を追加して選びました');return}
   if(b.dataset.bsel!=null&&editing){const v=b.dataset.bsel;$('#fBld').value=v;drawBld();
@@ -768,7 +809,7 @@ function ask(msg,ok){ // ブラウザ標準の確認ダイアログは使えな�
 function openCount(){ // 新聞ごとの部数（ヌキ・チラシは別の行）
   const r=route(),c={},tdy=isToday();
   r.forEach(h=>items(h).forEach(i=>{const k=i.p||'(新聞名なし)',o=c[k]||(c[k]={a:0,l:0});o.a+=i.n;if(!handled(h.id))o.l+=i.n}));
-  const ord=k=>{const i=PAPERS.indexOf(k);return i<0?999:i},ks=Object.keys(c).sort((x,y)=>ord(x)-ord(y));
+  const ord=k=>{const i=allPapers().indexOf(k);return i<0?999:i},ks=Object.keys(c).sort((x,y)=>ord(x)-ord(y));
   const ta=ks.reduce((s,k)=>s+c[k].a,0),tl=ks.reduce((s,k)=>s+c[k].l,0);
   $('#sheetBox').innerHTML=`<h2>${tdy?'今日':DAYS[day]+'曜'}（${DAYS[day]}）の部数${tdy?'':'<small style="font-size:13px;color:var(--sub)">　予定</small>'}</h2>
     <table class="ctab"><tr><th>新聞（タップで絞り込み）</th><th>全体</th>${tdy?'<th>残り</th>':''}</tr>
@@ -808,6 +849,9 @@ function openSettings(){
     <h3>バックアップ</h3>
     <div class="btns" style="margin-top:4px"><button class="btn" id="sExport">書き出す</button><button class="btn" id="sImport">読み込む</button></div>
     <div class="note">データはこのスマホの中にだけ保存され、どこにも送信されません。そのため機種変更やSafariのデータ削除で消えてしまいます。家を増やしたらときどき「書き出す」で保存しておいてください（書き出したファイルには名前が入るので、人に送らないでください）。</div>
+    <h3>自分で追加した新聞</h3>
+    ${customs().length?customs().map((c,i)=>`<div class="cpl"><span class="pp" style="${paperStyle(c.n)}">${esc(c.n)}</span><small>${S.houses.filter(h=>h.items.some(x=>x.p===c.n)).length}軒</small><button class="sm" data-cdel="${i}" aria-label="${esc(c.n)}を消す">✕</button></div>`).join('')
+      :'<p style="color:var(--sub);font-size:13px;margin:4px 0">まだありません。家の入力画面の「＋ その他」で、名前と色を決めて追加できます。</p>'}
     <h3>その他</h3>
     <div class="btns" style="margin-top:4px"><button class="btn" id="sReset">今日の完了をリセット</button><button class="btn danger" id="sWipe">全データ削除</button></div>
     <div class="note">地図の画像は OpenStreetMap か国土地理院から読み込みます。そのとき相手のサーバーに伝わるのは「どのあたりの地図か」だけで、名前や新聞の情報は送られません。</div>

@@ -69,7 +69,14 @@ header h1{font-size:18px;font-weight:800;margin:0;flex:1;letter-spacing:.02em;wh
 #next{display:flex;align-items:center;gap:10px;padding:10px 12px;background:var(--soft);border-bottom:1px solid var(--line)}
 #next:empty{display:none}
 #next .info{flex:1}
-#next .lbl{font-size:12px;color:var(--red);font-weight:800}
+#next .lbl{font-size:13px;color:var(--red);font-weight:800}
+#next .nm2{color:var(--ink);font-size:15px}
+.pps{display:flex;flex-wrap:wrap;gap:4px 6px;margin:2px 0 3px}
+.pp{font-size:19px;font-weight:900;line-height:1.25;padding:2px 9px;border:2px solid currentColor;border-radius:8px;white-space:nowrap}
+.pp b{font-size:.8em;margin-left:2px;color:var(--red)}
+#next .pp{font-size:24px;padding:3px 10px}
+.row [data-pan] .nm{font-size:14px;font-weight:600;color:var(--sub)}
+.row.done .pp{border-style:dashed}
 #next .nm{font-size:19px;font-weight:800;line-height:1.25}
 #next .it{font-size:14px;color:var(--sub)}
 .big{background:var(--red);color:#fff;font-weight:800;font-size:17px;border-radius:12px;padding:0 18px;min-height:56px;min-width:96px}
@@ -219,6 +226,7 @@ function dayLabel(d){
   if(a.length===7)return '毎日';if(k==='12345')return '平日';if(k==='123456')return '月〜土';if(k==='06')return '土日';if(!a.length)return '配達日なし';
   return a.map(i=>DAYS[i]).join('');
 }
+const papersBig=list=>`<span class="pps">${list.map(i=>`<span class="pp">${esc(i.p||'(新聞名なし)')}${i.n>1?`<b>×${i.n}</b>`:''}</span>`).join('')}</span>`;
 const itemText=(list,withDays)=>list.map(i=>`${esc(i.p||'(新聞名なし)')}${i.n>1?'×'+i.n:''}${withDays?`<span style="opacity:.75">（${dayLabel(i.d)}${i.s==='夕'?'・夕刊':''}）</span>`:''}`).join('　');
 
 // ---- 地図 ----
@@ -433,7 +441,7 @@ function renderNext(){
     return;
   }
   const n=route().indexOf(nx)+1;
-  $('#next').innerHTML=`<div class="info"><div class="lbl">次の家　${n}番</div><div class="nm">${esc(nm(nx,n))}</div><div class="it">${itemText(items(nx))}</div>${nx.note?`<div class="it" style="color:light-dark(#9a5b00,#e0a64a)">${esc(nx.note)}</div>`:''}</div><button class="big" data-done="${esc(nx.id)}">完了</button>`;
+  $('#next').innerHTML=`<div class="info"><div class="lbl">次の家　${n}番　<span class="nm2">${esc(nm(nx,n))}</span></div>${papersBig(items(nx))}${nx.note?`<div class="it" style="color:light-dark(#9a5b00,#e0a64a)">${esc(nx.note)}</div>`:''}</div><button class="big" data-done="${esc(nx.id)}">完了</button>`;
 }
 function segBtn(h){const r=route(),i=r.indexOf(h);if(i<0||i>=r.length-1)return '<span class="sm" style="border:0"></span>';const k=pathOf(h,r[i+1]).kind;return `<button class="sm" data-seg="${esc(h.id)}>${esc(r[i+1].id)}" aria-label="次の家までの道を直す" style="font-size:12px;line-height:1.1;${k==='line'?'':'border-color:var(--red)'}">道<br>${k==='man'?'手':k==='auto'?'自動':'直線'}</button>`}
 function renderList(){
@@ -455,7 +463,7 @@ function renderList(){
   if(!r.length){L_.innerHTML=`<li class="empty">${DAYS[day]}曜${sess==='夕'?'の夕刊':''}は配達する家がありません。</li>`;return}
   L_.innerHTML=r.map((h,i)=>{const dn=isDone(h.id);return `<li class="row ${dn?'done':''} ${nx&&nx.id===h.id?'isnext':''}" data-id="${esc(h.id)}">
       <span class="num">${dn?'✓':i+1}</span>
-      <button class="info" data-pan="${esc(h.id)}"><span class="nm">${esc(nm(h,i+1))}</span><span class="it">${itemText(items(h))}</span>${h.note?`<span class="nt">${esc(h.note)}</span>`:''}</button>
+      <button class="info" data-pan="${esc(h.id)}">${papersBig(items(h))}<span class="nm">${esc(nm(h,i+1))}</span>${h.note?`<span class="nt">${esc(h.note)}</span>`:''}</button>
       ${isToday()?`<button class="chk" data-done="${esc(h.id)}">${dn?'済':'完了'}</button>`:''}</li>`}).join('');
 }
 function render(){
@@ -638,7 +646,7 @@ function checkNear(){
   }
   const h=cand.h,n=r.indexOf(h)+1;
   if(S.set.auto&&me.acc<=Math.max(rad*2,20)&&!skipAuto.has(h.id)){B.classList.remove('show');setDone(h.id,true);return}
-  B.innerHTML=`<p><b>${n}番 ${esc(nm(h,n))}</b> の近くです<small>${itemText(items(h))}　約${Math.round(cand.d)}m（誤差 ±${me.acc}m）</small></p><button class="big" data-done="${esc(h.id)}">完了</button>`;
+  B.innerHTML=`<p>${papersBig(items(h))}<b>${n}番 ${esc(nm(h,n))}</b> の近くです<small>約${Math.round(cand.d)}m（誤差 ±${me.acc}m）</small></p><button class="big" data-done="${esc(h.id)}">完了</button>`;
   B.classList.add('show');
 }
 

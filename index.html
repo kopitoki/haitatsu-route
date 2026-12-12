@@ -47,6 +47,10 @@ header h1{font-size:18px;font-weight:800;margin:0;flex:1;letter-spacing:.02em;wh
 #hint{position:absolute;left:10px;right:68px;top:10px;z-index:500;background:var(--ink);color:var(--bg);border-radius:10px;padding:8px 12px;font-size:14px;font-weight:600;display:none}
 #banner{position:absolute;left:10px;right:10px;bottom:10px;z-index:600;background:var(--bg);border:3px solid var(--red);border-radius:14px;padding:10px 12px;display:none;align-items:center;gap:10px;box-shadow:0 4px 16px rgba(0,0,0,.25)}
 #banner.show{display:flex}
+#placebar{position:absolute;left:8px;right:8px;bottom:8px;z-index:660;background:var(--bg);border:3px solid var(--red);border-radius:14px;padding:10px 12px;display:none;box-shadow:0 4px 16px rgba(0,0,0,.25)}
+#placebar.show{display:block}#placebar p{margin:0;font-size:15px;line-height:1.4}#placebar small{display:block;color:var(--sub);font-size:12.5px;margin-top:2px}#placebar .where{display:block;margin-top:6px;font-size:15px;font-weight:800;color:var(--ink)}#placebar .btn{min-height:48px;font-size:15px}
+#aim{position:absolute;left:50%;top:50%;z-index:640;pointer-events:none;display:none;width:44px;height:56px;margin:-56px 0 0 -22px;filter:drop-shadow(0 2px 3px rgba(0,0,0,.45))}#aim.show{display:block}
+#aim::after{content:"";position:absolute;left:50%;bottom:-4px;width:10px;height:10px;margin-left:-5px;border-radius:50%;background:rgba(0,0,0,.35)}
 #segbar{position:absolute;left:8px;right:8px;bottom:8px;z-index:650;background:var(--bg);border:3px solid #ffbf00;border-radius:14px;padding:10px 12px;display:none;box-shadow:0 4px 16px rgba(0,0,0,.25)}
 #segbar.show{display:block}
 #segbar p{margin:0;font-size:14px;line-height:1.4}
@@ -183,11 +187,13 @@ textarea{resize:vertical;min-height:64px}
   <div class="fabs">
     <button class="fab" id="gps" aria-label="現在地"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg><small id="gpsLbl">現在地</small></button>
     <button class="fab" id="fit" aria-label="ルート全体を表示"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
-    <button class="fab" id="addHere" aria-label="現在地に家を追加" style="display:none">ここに<br>追加</button>
+    <button class="fab" id="addHere" aria-label="現在地に家を追加" style="display:none">現在地<br>に追加</button>
     <button class="fab wide" id="autoRoute" aria-label="道に沿わせる" style="display:none">道に<br>沿わす</button>
   </div>
   <div id="banner"></div>
   <div id="segbar"></div>
+  <div id="placebar"></div>
+  <svg id="aim" viewBox="0 0 44 56" aria-hidden="true"><path d="M22 2C11 2 3 10 3 21c0 14 19 33 19 33s19-19 19-33C41 10 33 2 22 2z" fill="#d81b3c" stroke="#fff" stroke-width="3"/><path d="M22 12v18M13 21h18" stroke="#fff" stroke-width="4" stroke-linecap="round"/></svg>
 </div>
 <section id="panel">
   <div id="sum"></div>
@@ -272,6 +278,7 @@ const layer=L.layerGroup().addTo(map),segLayer=L.layerGroup().addTo(map);
 let seg=null;
 map.on('click',e=>{
   if(mode!=='edit')return;
+  if(place){map.panTo(e.latlng);return}
   if(seg){insertPt([e.latlng.lat,e.latlng.lng]);return}
   openForm(null,e.latlng);
 });
@@ -339,6 +346,23 @@ function openSeg(a,b){
   setTimeout(()=>{map.invalidateSize();map.fitBounds(L.latLngBounds(p.pts).pad(.35),{maxZoom:19})},260);
 }
 function closeSeg(){seg=null;render()}
+// ---- 現在地に追加：赤いピンを家に合わせてから決定 ----
+let place=null;
+function startPlace(p){
+  const pn=$('#panel'),wasMin=pn.classList.contains('min');
+  place={acc:p.acc,wasMin};pauseFollow();render();pn.classList.add('min');renderSum();
+  const go=()=>{map.invalidateSize();map.setView([p.lat,p.lng],Math.max(map.getZoom(),18),{animate:false});plWhere()};go();setTimeout(go,280);
+  $('#aim').classList.add('show');$('#addHere').classList.add('on');
+  $('#placebar').innerHTML=`<p><b>赤いピンの場所</b>に家を追加します<small>地図を動かして、ピンの先を家に合わせてください${p.acc?`（現在地の誤差 約${p.acc}m）`:''}</small><span class="where" id="plWhere"></span></p>
+    <div class="btns" style="margin-top:8px"><button class="btn" id="plCancel">やめる</button><button class="btn pri" id="plOk">ここに決定</button></div>`;
+  $('#placebar').classList.add('show');plWhere();
+}
+function plWhere(){
+  if(!place||!$('#plWhere'))return;const c=map.getCenter(),H=S.houses,v=bestPos(c.lat,c.lng),lb=h=>`${H.indexOf(h)+1}番${h.name?' '+h.name:''}`,pv=H[v-2],nx=H[v-1];
+  $('#plWhere').textContent='順番：'+(pv&&nx?`${lb(pv)} と ${lb(nx)} の間`:pv?`${lb(pv)} の次（最後）`:nx?`先頭（${lb(nx)} の前）`:'1番目')+'（あとで変えられます）';
+}
+function endPlace(){if(!place)return;if(!place.wasMin){$('#panel').classList.remove('min');renderSum();setTimeout(()=>map.invalidateSize(),260)}place=null;$('#aim').classList.remove('show');$('#placebar').classList.remove('show');$('#addHere').classList.remove('on')}
+map.on('move',plWhere);
 function commitSeg(){
   const A=hid(seg.a),B=hid(seg.b),k=pkey(A,B),old=S.paths[k];
   const keepAuto=old&&same(old.a,ll(A))&&same(old.b,ll(B))?old.auto:null;
@@ -468,7 +492,7 @@ function segBtn(h){const r=route(),i=r.indexOf(h);if(i<0||i>=r.length-1||sameB(h
 function renderList(){
   const L_=$('#list');
   if(!S.houses.length){
-    L_.innerHTML=`<li class="empty">${mode==='edit'?'地図をタップして、配達する家を追加してください。右上の「ここに追加」で今いる場所にも追加できます。':'まだ家が登録されていません。上の「編集」に切り替えて、地図をタップして家を追加してください。'}</li>`;
+    L_.innerHTML=`<li class="empty">${mode==='edit'?'地図をタップして、配達する家を追加してください。右上の「現在地に追加」で、今いる場所に赤いピンを出して追加することもできます。':'まだ家が登録されていません。上の「編集」に切り替えて、地図をタップして家を追加してください。'}</li>`;
     return;
   }
   const edit=mode==='edit',r=route(),nx=nextHouse(),list=edit?S.houses:r;
@@ -506,7 +530,7 @@ function render(){
   document.querySelectorAll('#mode button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===mode));
   $('#hint').style.display=mode==='edit'?'block':'none';
   $('#addHere').style.display=$('#autoRoute').style.display=mode==='edit'?'grid':'none';
-  $('#hint').style.display=mode==='edit'&&!seg?'block':'none';
+  $('#hint').style.display=mode==='edit'&&!seg&&!place?'block':'none';
   if(!hasEve())sess='朝';
   renderDays();renderSum();renderNext();renderList();drawMap();checkNear();
   if(mode==='deliver'){const nx=nextHouse(),id=nx?nx.id:null;if(id!==lastNext){const first=lastNext===undefined;lastNext=id;if(id)requestAnimationFrame(()=>scrollToRow(id,!first))}}
@@ -682,7 +706,7 @@ function gpsStart(){
   follow=true;pausedAt=null;gpsUi();toast('現在地を追いかけます。画面はつけたままにしてください');
   watchId=navigator.geolocation.watchPosition(p=>{
     const first=!me;me={lat:p.coords.latitude,lng:p.coords.longitude,acc:Math.round(p.coords.accuracy)};lastFix=Date.now();
-    const busy=$('#sheet').classList.contains('show')||!!seg;
+    const busy=$('#sheet').classList.contains('show')||!!seg||!!place;
     if(!follow&&S.set.autoFollow&&!busy&&pausedAt&&dist(pausedAt,me)>=Math.max(25,me.acc)){follow=true;pausedAt=null;gpsUi();toast('動き出したので現在地に戻ります');map.setView([me.lat,me.lng],Math.max(map.getZoom(),17))}
     else if(!follow&&(!pausedAt||busy))pausedAt={...me}; // 入力中・道の手直し中は自動で戻らない
     drawMe();if(first)map.setView([me.lat,me.lng],Math.max(map.getZoom(),18));else if(follow)map.panTo([me.lat,me.lng],{animate:true});
@@ -721,7 +745,7 @@ function checkNear(){
 // ---- イベント ----
 document.addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b||b.closest('#sheet'))return;
-  if(b.dataset.m){mode=b.dataset.m;selId=null;seg=null;lastNext=undefined;render();if(mode==='edit')$('#panel').classList.remove('min');return}
+  if(b.dataset.m){mode=b.dataset.m;selId=null;seg=null;endPlace();lastNext=undefined;render();if(mode==='edit')$('#panel').classList.remove('min');return}
   if(b.dataset.d!=null){day=+b.dataset.d;selId=null;seg=null;lastNext=undefined;render();return}
   if(b.dataset.s){sess=b.dataset.s;seg=null;render();return}
   if(b.dataset.done){const id=b.dataset.done;setDone(id,!isDone(id));return}
@@ -749,9 +773,13 @@ document.addEventListener('click',e=>{
       const p=pathOf(A,B);if(p.kind==='auto'&&P.prof===S.set.profile){openSeg(seg.a,seg.b);toast('自動の道に戻しました');break}
       seg=null;render();runRoute([[A,B]]);break}
     case 'addHere':
-      if(me&&Date.now()-lastFix<15000)openForm(null,{lat:me.lat,lng:me.lng});
-      else if(navigator.geolocation){toast('現在地を取得中…');navigator.geolocation.getCurrentPosition(p=>openForm(null,{lat:p.coords.latitude,lng:p.coords.longitude}),()=>toast('現在地を取得できません。地図をタップして追加してください'),{enableHighAccuracy:true,timeout:15000})}
+      if(place){endPlace();break}
+      seg=null;
+      if(me&&Date.now()-lastFix<15000)startPlace(me);
+      else if(navigator.geolocation){toast('現在地を取得中…');navigator.geolocation.getCurrentPosition(p=>startPlace({lat:p.coords.latitude,lng:p.coords.longitude,acc:Math.round(p.coords.accuracy)}),()=>toast('現在地を取得できません。地図をタップして追加してください'),{enableHighAccuracy:true,timeout:15000})}
       break;
+    case 'plCancel':endPlace();break;
+    case 'plOk':{const c=map.getCenter();endPlace();openForm(null,{lat:c.lat,lng:c.lng});break}
     case 'tog':$('#panel').classList.toggle('min');renderSum();setTimeout(()=>map.invalidateSize(),250);break;
     case 'bx':$('#banner').classList.remove('show');break;
   }

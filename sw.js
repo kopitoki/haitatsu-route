@@ -1,5 +1,5 @@
 // アプリ本体はネット優先（更新を取り込む）、地図画像は一度見たものを保存して電波が弱くても表示
-const V='route-v15',TILE='tiles-v1';
+const V='route-v16',TILE='tiles-v1';
 const SHELL=['./','index.html','lib/leaflet.js','lib/leaflet.css','manifest.json','icon-180.png','icon-192.png'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(V).then(c=>c.addAll(SHELL)));self.skipWaiting()});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==V&&k!==TILE).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});

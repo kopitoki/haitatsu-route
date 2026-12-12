@@ -73,10 +73,10 @@ header h1{font-size:18px;font-weight:800;margin:0;flex:1;letter-spacing:.02em;wh
 #next .nm2{color:var(--ink);font-size:15px}
 .pps{display:flex;flex-wrap:wrap;gap:4px 6px;margin:2px 0 3px}
 .pp{font-size:19px;font-weight:900;line-height:1.25;padding:2px 9px;border:2px solid currentColor;border-radius:8px;white-space:nowrap}
-.pp b{font-size:.8em;margin-left:2px;color:var(--red)}
+.pp b{font-size:.85em;margin-left:3px}
 #next .pp{font-size:24px;padding:3px 10px}
 .row [data-pan] .nm{font-size:14px;font-weight:600;color:var(--sub)}
-.row.done .pp{border-style:dashed}
+.row.done .pps{filter:grayscale(1)}
 #next .nm{font-size:19px;font-weight:800;line-height:1.25}
 #next .it{font-size:14px;color:var(--sub)}
 .big{background:var(--red);color:#fff;font-weight:800;font-size:17px;border-radius:12px;padding:0 18px;min-height:56px;min-width:96px}
@@ -176,7 +176,6 @@ textarea{resize:vertical;min-height:64px}
 <div id="sheet" role="dialog" aria-modal="true"><div class="box" id="sheetBox"></div></div>
 <div id="dlg" role="alertdialog" aria-modal="true"><div class="box"><p id="dlgMsg"></p><div class="btns"><button class="btn" id="dlgNo">やめる</button><button class="btn danger" id="dlgOk">OK</button></div></div></div>
 <div id="toast" role="status"><span id="toastMsg"></span><button id="toastBtn">取り消す</button></div>
-<datalist id="paperList"></datalist>
 <input type="file" id="importFile" accept="application/json,.json" hidden>
 
 <script src="lib/leaflet.js"></script>
@@ -184,7 +183,10 @@ textarea{resize:vertical;min-height:64px}
 {
 const KEY='np-route-v1';
 const DAYS=['日','月','火','水','木','金','土'];
-const PAPERS=['読売','朝日','毎日','日経','産経','東京','中日','スポニチ','日刊スポーツ','報知','サンスポ','デイリー','日経MJ','聖教','赤旗'];
+const PAPERS=['アサヒ','アサヒ（ヌキ）','日経','日経（ヌキ）','東京','東京（ヌキ）','日ス','日ス（チラシ）','MJ','JT','千葉','農業','繊研','小生'];
+// 新聞ごとの色。（ヌキ）（チラシ）は同じ色の枠だけ表示
+const PCOL={'アサヒ':'#d81b3c','日経':'#1d5fd0','東京':'#1e8a4c','日ス':'#ef7d00','MJ':'#8e3fd0','JT':'#00939f','千葉':'#c2187a','農業':'#557300','繊研':'#8d5a2b','小生':'#e0a800'};
+function paperStyle(p){const base=String(p||'').replace(/（.*$/,''),c=PCOL[base];if(!c)return '';return /（/.test(p)?`color:${c};border-color:${c};border-width:3px;background:transparent`:`background:${c};border-color:${c};color:${base==='小生'?'#111':'#fff'}`}
 const TILES={
   osm:{url:'https://tile.openstreetmap.org/{z}/{x}/{y}.png',o:{maxZoom:20,maxNativeZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}},
   gsi:{url:'https://cyberjapandata.gsi.go.jp/xyz/std/{z}/{x}/{y}.png',o:{maxZoom:20,maxNativeZoom:18,attribution:'<a href="https://maps.gsi.go.jp/development/ichiran.html">国土地理院</a>'}}
@@ -226,7 +228,7 @@ function dayLabel(d){
   if(a.length===7)return '毎日';if(k==='12345')return '平日';if(k==='123456')return '月〜土';if(k==='06')return '土日';if(!a.length)return '配達日なし';
   return a.map(i=>DAYS[i]).join('');
 }
-const papersBig=list=>`<span class="pps">${list.map(i=>`<span class="pp">${esc(i.p||'(新聞名なし)')}${i.n>1?`<b>×${i.n}</b>`:''}</span>`).join('')}</span>`;
+const papersBig=list=>`<span class="pps">${list.map(i=>`<span class="pp" style="${paperStyle(i.p)}">${esc(i.p||'(新聞名なし)')}${i.n>1?`<b>×${i.n}</b>`:''}</span>`).join('')}</span>`;
 const itemText=(list,withDays)=>list.map(i=>`${esc(i.p||'(新聞名なし)')}${i.n>1?'×'+i.n:''}${withDays?`<span style="opacity:.75">（${dayLabel(i.d)}${i.s==='夕'?'・夕刊':''}）</span>`:''}`).join('　');
 
 // ---- 地図 ----
@@ -503,7 +505,7 @@ function openForm(id,latlng){
 }
 function drawItems(){
   $('#fItems').innerHTML=editing.items.map((it,k)=>`<div class="item" data-k="${k}">
-    <div class="r1"><input class="paper" list="paperList" placeholder="新聞名" value="${esc(it.p)}" data-f="p" aria-label="新聞名">
+    <div class="r1"><select class="paper" data-f="p" aria-label="新聞名"><option value="">新聞を選ぶ</option>${(it.p&&!PAPERS.includes(it.p)?[it.p,...PAPERS]:PAPERS).map(p=>`<option value="${esc(p)}" ${p===it.p?'selected':''}>${esc(p)}</option>`).join('')}</select>
     <input class="qty" type="number" inputmode="numeric" min="1" value="${it.n}" data-f="n" aria-label="部数">
     <button class="sm" data-rm="${k}" aria-label="この新聞を削除">✕</button></div>
     <div class="wd">${DAYS.map((d,i)=>`<button type="button" class="${i===0?'sun':''}" data-wd="${i}" aria-pressed="${it.d.includes(i)}">${d}</button>`).join('')}</div>
@@ -514,7 +516,7 @@ $('#sheetBox').addEventListener('input',e=>{
   const o=editing.items[+it.dataset.k],f=e.target.dataset.f;
   if(f==='p')o.p=e.target.value.trim();if(f==='n')o.n=Math.max(1,parseInt(e.target.value)||1);if(f==='s')o.s=e.target.value;
 });
-$('#sheetBox').addEventListener('change',e=>{const it=e.target.closest('.item');if(it&&e.target.dataset.f==='s')editing.items[+it.dataset.k].s=e.target.value});
+$('#sheetBox').addEventListener('change',e=>{const it=e.target.closest('.item');if(it&&editing&&e.target.dataset.f==='p')editing.items[+it.dataset.k].p=e.target.value});
 $('#sheetBox').addEventListener('click',async e=>{
   const b=e.target.closest('button');if(!b)return;
   const it=b.closest('.item'),o=it&&editing?editing.items[+it.dataset.k]:null;
@@ -535,7 +537,6 @@ $('#sheetBox').addEventListener('click',async e=>{
       else h={id:uid(),lat:editing.lat,lng:editing.lng,name,note,items:its};
       const pos=Math.min(Math.max(1,parseInt($('#fPos').value)||S.houses.length+1),S.houses.length+1);
       S.houses.splice(pos-1,0,h);
-      its.forEach(i=>i.p&&addPaper(i.p));
       save();closeSheet();render();toast('保存しました');break;
     }
     // 設定
@@ -546,9 +547,6 @@ $('#sheetBox').addEventListener('click',async e=>{
     case 'sWipe':if(await ask('登録したすべての家と記録を、このスマホから削除します。元に戻せません。先にバックアップを書き出しましたか？','次へ')&&await ask('本当に全部削除しますか？','全部削除')){S=fix({set:S.set});save();closeSheet();render();toast('全データを削除しました')}break;
   }
 });
-function addPaper(p){S.set.papers=S.set.papers||[];if(!PAPERS.includes(p)&&!S.set.papers.includes(p))S.set.papers.push(p);fillPapers()}
-function fillPapers(){$('#paperList').innerHTML=[...PAPERS,...(S.set.papers||[])].map(p=>`<option value="${esc(p)}">`).join('')}
-fillPapers();
 function ask(msg,ok){ // ブラウザ標準の確認ダイアログは使えない環境があるので自前で
   return new Promise(res=>{const d=$('#dlg');$('#dlgMsg').textContent=msg;$('#dlgOk').textContent=ok||'OK';d.classList.add('show');
     const done=v=>{d.classList.remove('show');$('#dlgOk').onclick=$('#dlgNo').onclick=d.onclick=null;res(v)};
@@ -599,7 +597,7 @@ $('#importFile').addEventListener('change',async e=>{
     const d=JSON.parse(await f.text());
     if(!Array.isArray(d.houses))throw 0;
     if(!await ask(`バックアップの ${d.houses.length} 軒で、今のデータを置き換えますか？`,'置き換える'))return;
-    const done=S.done;S=fix({houses:d.houses,paths:d.paths,set:Object.assign({},S.set,d.set||{}),done});prunePaths();seg=null;save();setTiles();fillPapers();closeSheet();render();fitAll();toast('読み込みました');
+    const done=S.done;S=fix({houses:d.houses,paths:d.paths,set:Object.assign({},S.set,d.set||{}),done});prunePaths();seg=null;save();setTiles();closeSheet();render();fitAll();toast('読み込みました');
   }catch(err){toast('このファイルは読み込めませんでした')}
 });
 

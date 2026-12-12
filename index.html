@@ -250,7 +250,10 @@ function dayLabel(d){
   if(a.length===7)return '毎日';if(k==='12345')return '平日';if(k==='123456')return '月〜土';if(k==='06')return '土日';if(!a.length)return '配達日なし';
   return a.map(i=>DAYS[i]).join('');
 }
-const bLabel=b=>/^[A-Z]$/.test(b)?'マンション '+b:b;
+const bLabel=b=>/^[A-Z]{1,2}$/.test(b)?'マンション '+b:b;
+const bName=i=>i<26?String.fromCharCode(65+i):String.fromCharCode(64+Math.floor(i/26))+String.fromCharCode(65+i%26);
+const bIdx=b=>{for(let i=0;i<702;i++)if(bName(i)===b)return i;return -1};
+let bCount=8;
 const sameB=(a,b)=>!!(a&&b&&a.bld&&a.bld===b.bld);
 function groups(list){const g=[];list.forEach((h,i)=>{const last=g[g.length-1];if(h.bld&&last&&last.bld===h.bld)last.hs.push(h);else g.push({bld:h.bld||'',hs:[h],i})});return g}
 const papersBig=list=>`<span class="pps">${list.map(i=>`<span class="pp" style="${paperStyle(i.p)}">${esc(i.p||'(新聞名なし)')}${i.n>1?`<b>×${i.n}</b>`:''}</span>`).join('')}</span>`;
@@ -555,9 +558,10 @@ function openForm(id,latlng,opt={}){
 }
 function drawBld(){ // A〜H のボタン＋今ある建物
   const cur=$('#fBld').value,used=[...new Set(S.houses.map(x=>x.bld).filter(Boolean))];
-  const names=[...'ABCDEFGH'.split(''),...used.filter(b=>!/^[A-H]$/.test(b))];
+  const n=Math.max(bCount,...used.map(b=>bIdx(b)+1),bIdx(cur)+1);
+  const names=[...Array.from({length:n},(_,i)=>bName(i)),...used.filter(b=>bIdx(b)<0)];
   const info=b=>{const hs=S.houses.filter(x=>x.bld===b&&x.id!==editing.id);if(!hs.length)return '新しい';const a=S.houses.indexOf(hs[0])+1,z=S.houses.indexOf(hs[hs.length-1])+1;return a===z?a+'番':a+'〜'+z+'番'};
-  $('#bChips').innerHTML=`<button type="button" data-bsel="" aria-pressed="${!cur}">なし</button>`+names.map(b=>`<button type="button" data-bsel="${esc(b)}" aria-pressed="${cur===b}">${esc(b)}<small>${info(b)}</small></button>`).join('');
+  $('#bChips').innerHTML=`<button type="button" data-bsel="" aria-pressed="${!cur}">なし</button>`+names.map(b=>`<button type="button" data-bsel="${esc(b)}" aria-pressed="${cur===b}">${esc(b)}<small>${info(b)}</small></button>`).join('')+`<button type="button" data-badd="${n}" aria-label="建物を増やす">＋<small>増やす</small></button>`;
 }
 function drawItems(){
   $('#fItems').innerHTML=editing.items.length?editing.items.map((it,k)=>`<div class="item" data-k="${k}">
@@ -582,6 +586,7 @@ $('#sheetBox').addEventListener('click',async e=>{
   if(b.dataset.q&&o){o.d={all:[0,1,2,3,4,5,6],wk:[1,2,3,4,5],ms:[1,2,3,4,5,6],ss:[0,6],sun:[0],none:[]}[b.dataset.q];drawItems();return}
   if(b.dataset.qd&&o){o.n=Math.max(1,o.n+(+b.dataset.qd));drawItems();return}
   if(b.dataset.addp&&editing){editing.items.push({p:b.dataset.addp,n:1,s:'朝',d:[0,1,2,3,4,5,6]});drawItems();const last=$('#fItems').lastElementChild;last&&last.scrollIntoView({block:'nearest',behavior:'smooth'});return}
+  if(b.dataset.badd&&editing){const i=+b.dataset.badd;bCount=i+1;$('#fBld').value=bName(i);drawBld();toast('マンション '+bName(i)+' を追加して選びました');return}
   if(b.dataset.bsel!=null&&editing){const v=b.dataset.bsel;$('#fBld').value=v;drawBld();
     const hs=S.houses.filter(x=>x.bld===v&&x.id!==editing.id);if(v&&hs.length&&!editing.id){$('#fPos').value=S.houses.indexOf(hs[hs.length-1])+2;posInfo()}return}
   if(b.dataset.pm&&editing){$('#fPos').value=(parseInt($('#fPos').value)||1)+(+b.dataset.pm);posInfo();return}

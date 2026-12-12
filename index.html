@@ -127,6 +127,11 @@ textarea{resize:vertical;min-height:64px}
 .opt input[type=checkbox]{width:24px;height:24px;accent-color:var(--red)}
 .opt select{padding:8px;border-radius:8px;border:1.5px solid var(--line);background:var(--bg);font-size:16px}
 .note{font-size:13px;color:var(--sub);background:var(--soft);border-radius:10px;padding:10px 12px;margin-top:12px;line-height:1.6}
+#dlg{position:fixed;inset:0;z-index:2500;background:rgba(0,0,0,.5);display:none;align-items:center;justify-content:center;padding:20px}
+#dlg.show{display:flex}
+#dlg .box{background:var(--bg);border-radius:16px;padding:18px;max-width:420px;width:100%}
+#dlg p{margin:0;font-size:16px;line-height:1.6}
+#dlg .btn{flex:1}
 #toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:3000;background:var(--ink);color:var(--bg);padding:10px 14px;border-radius:12px;display:none;align-items:center;gap:12px;font-size:15px;max-width:92vw;box-shadow:0 4px 16px rgba(0,0,0,.3)}
 #toast.show{display:flex}
 #toast button{color:#ff8fa3;font-weight:800;min-height:36px}
@@ -162,6 +167,7 @@ textarea{resize:vertical;min-height:64px}
   <ul id="list"></ul>
 </section>
 <div id="sheet" role="dialog" aria-modal="true"><div class="box" id="sheetBox"></div></div>
+<div id="dlg" role="alertdialog" aria-modal="true"><div class="box"><p id="dlgMsg"></p><div class="btns"><button class="btn" id="dlgNo">やめる</button><button class="btn danger" id="dlgOk">OK</button></div></div></div>
 <div id="toast" role="status"><span id="toastMsg"></span><button id="toastBtn">取り消す</button></div>
 <datalist id="paperList"></datalist>
 <input type="file" id="importFile" accept="application/json,.json" hidden>
@@ -501,7 +507,7 @@ $('#sheetBox').addEventListener('input',e=>{
   if(f==='p')o.p=e.target.value.trim();if(f==='n')o.n=Math.max(1,parseInt(e.target.value)||1);if(f==='s')o.s=e.target.value;
 });
 $('#sheetBox').addEventListener('change',e=>{const it=e.target.closest('.item');if(it&&e.target.dataset.f==='s')editing.items[+it.dataset.k].s=e.target.value});
-$('#sheetBox').addEventListener('click',e=>{
+$('#sheetBox').addEventListener('click',async e=>{
   const b=e.target.closest('button');if(!b)return;
   const it=b.closest('.item'),o=it&&editing?editing.items[+it.dataset.k]:null;
   if(b.dataset.wd!=null&&o){const d=+b.dataset.wd,i=o.d.indexOf(d);i<0?o.d.push(d):o.d.splice(i,1);b.setAttribute('aria-pressed',i<0);return}
@@ -512,7 +518,7 @@ $('#sheetBox').addEventListener('click',e=>{
     case 'fCancel':closeSheet();break;
     case 'rNo':closeSheet();pendingPairs=null;break;
     case 'rGo':{S.set.profile=$('#rProf').value;S.set.routeOk=true;save();const p=pendingPairs==='all'?neededPairs():pendingPairs;pendingPairs=null;closeSheet();if(p&&p.length)runRoute(p);else toast('すべての区間がもう道に沿っています');break}
-    case 'fDel':{const h=S.houses.find(x=>x.id===editing.id);if(confirm(`「${h.name||'この家'}」を削除しますか？`)){S.houses=S.houses.filter(x=>x.id!==editing.id);prunePaths();seg=null;save();closeSheet();render();toast('削除しました')}break}
+    case 'fDel':{const h=S.houses.find(x=>x.id===editing.id);if(await ask(`「${h.name||'この家'}」を削除しますか？`,'削除する')){S.houses=S.houses.filter(x=>x.id!==editing.id);prunePaths();seg=null;save();closeSheet();render();toast('削除しました')}break}
     case 'fSave':{
       const name=$('#fName').value.trim(),note=$('#fNote').value.trim();
       const its=editing.items.filter(i=>i.p||i.d.length).map(i=>({p:i.p,n:i.n,s:i.s,d:[...new Set(i.d)].sort()}));
@@ -528,13 +534,18 @@ $('#sheetBox').addEventListener('click',e=>{
     case 'sClose':closeSheet();break;
     case 'sExport':exportData();break;
     case 'sImport':$('#importFile').click();break;
-    case 'sReset':{const k=dkey(now)+sess;if(confirm('今日の完了チェックをすべて外しますか？')){delete S.done[k];save();render();closeSheet();toast('今日の完了を外しました')}break}
-    case 'sWipe':if(confirm('登録したすべての家と記録を、このスマホから削除します。元に戻せません。先にバックアップを書き出しましたか？')&&confirm('本当に全部削除しますか？')){S=fix({set:S.set});save();closeSheet();render();toast('全データを削除しました')}break;
+    case 'sReset':{const k=dkey(now)+sess;if(await ask('今日の完了チェックをすべて外しますか？','外す')){delete S.done[k];save();render();closeSheet();toast('今日の完了を外しました')}break}
+    case 'sWipe':if(await ask('登録したすべての家と記録を、このスマホから削除します。元に戻せません。先にバックアップを書き出しましたか？','次へ')&&await ask('本当に全部削除しますか？','全部削除')){S=fix({set:S.set});save();closeSheet();render();toast('全データを削除しました')}break;
   }
 });
 function addPaper(p){S.set.papers=S.set.papers||[];if(!PAPERS.includes(p)&&!S.set.papers.includes(p))S.set.papers.push(p);fillPapers()}
 function fillPapers(){$('#paperList').innerHTML=[...PAPERS,...(S.set.papers||[])].map(p=>`<option value="${esc(p)}">`).join('')}
 fillPapers();
+function ask(msg,ok){ // ブラウザ標準の確認ダイアログは使えない環境があるので自前で
+  return new Promise(res=>{const d=$('#dlg');$('#dlgMsg').textContent=msg;$('#dlgOk').textContent=ok||'OK';d.classList.add('show');
+    const done=v=>{d.classList.remove('show');$('#dlgOk').onclick=$('#dlgNo').onclick=d.onclick=null;res(v)};
+    $('#dlgOk').onclick=()=>done(true);$('#dlgNo').onclick=()=>done(false);d.onclick=e=>{if(e.target===d)done(false)};setTimeout(()=>$('#dlgNo').focus(),50)});
+}
 function openSheet(){$('#sheet').classList.add('show')}
 function closeSheet(){$('#sheet').classList.remove('show');editing=null}
 $('#sheet').addEventListener('click',e=>{if(e.target.id==='sheet')closeSheet()});
@@ -579,7 +590,7 @@ $('#importFile').addEventListener('change',async e=>{
   try{
     const d=JSON.parse(await f.text());
     if(!Array.isArray(d.houses))throw 0;
-    if(!confirm(`バックアップの ${d.houses.length} 軒で、今のデータを置き換えますか？`))return;
+    if(!await ask(`バックアップの ${d.houses.length} 軒で、今のデータを置き換えますか？`,'置き換える'))return;
     const done=S.done;S=fix({houses:d.houses,paths:d.paths,set:Object.assign({},S.set,d.set||{}),done});prunePaths();seg=null;save();setTiles();fillPapers();closeSheet();render();fitAll();toast('読み込みました');
   }catch(err){toast('このファイルは読み込めませんでした')}
 });

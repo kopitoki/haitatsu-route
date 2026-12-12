@@ -186,6 +186,7 @@ function fix(s){
   s.houses=Array.isArray(s.houses)?s.houses:[];
   s.houses.forEach(h=>{h.id=h.id||uid();h.items=Array.isArray(h.items)?h.items:[];h.items.forEach(i=>{i.d=Array.isArray(i.d)?i.d:[];i.n=+i.n||1;i.s=i.s==='夕'?'夕':'朝'})});
   s.houses.forEach(h=>{h.items=h.items.filter(i=>i.s!=='夕'||!h.items.some(j=>j!==i&&j.s==='朝'&&j.p===i.p));h.items.forEach(i=>i.s='朝')});
+  {const n=s.houses.length;s.houses=s.houses.filter(h=>!/^お試し /.test(h.name||''));if(s.houses.length<n){const ids=new Set(s.houses.map(h=>h.id));for(const k of Object.keys(s.paths||{})){const[a,b]=k.split('>');if(!ids.has(a)||!ids.has(b))delete s.paths[k]}s._cleaned=n-s.houses.length}}
   s.set=Object.assign({radius:15,auto:false,hide:false,tiles:'osm',center:null,profile:'bike',routeOk:false,autoFollow:true},s.set||{});
   s.done=s.done&&typeof s.done==='object'?s.done:{};
   s.paths=s.paths&&typeof s.paths==='object'?s.paths:{};
@@ -432,7 +433,7 @@ function segBtn(h){const r=route(),i=r.indexOf(h);if(i<0||i>=r.length-1)return '
 function renderList(){
   const L_=$('#list');
   if(!S.houses.length){
-    L_.innerHTML=`<li class="empty">${mode==='edit'?'地図をタップして、配達する家を順番に追加してください。右上の「ここに追加」で今いる場所にも追加できます。':'まだ家が登録されていません。上の「編集」に切り替えて、地図をタップして家を追加してください。'}<br><button class="big" id="sample">お試しデータで試す</button></li>`;
+    L_.innerHTML=`<li class="empty">${mode==='edit'?'地図をタップして、配達する家を順番に追加してください。右上の「ここに追加」で今いる場所にも追加できます。':'まだ家が登録されていません。上の「編集」に切り替えて、地図をタップして家を追加してください。'}</li>`;
     return;
   }
   if(mode==='edit'){
@@ -528,7 +529,6 @@ $('#sheetBox').addEventListener('click',e=>{
     case 'sExport':exportData();break;
     case 'sImport':$('#importFile').click();break;
     case 'sReset':{const k=dkey(now)+sess;if(confirm('今日の完了チェックをすべて外しますか？')){delete S.done[k];save();render();closeSheet();toast('今日の完了を外しました')}break}
-    case 'sSample':closeSheet();loadSample();break;
     case 'sWipe':if(confirm('登録したすべての家と記録を、このスマホから削除します。元に戻せません。先にバックアップを書き出しましたか？')&&confirm('本当に全部削除しますか？')){S=fix({set:S.set});save();closeSheet();render();toast('全データを削除しました')}break;
   }
 });
@@ -552,7 +552,7 @@ function openSettings(){
     <div class="btns" style="margin-top:4px"><button class="btn" id="sExport">書き出す</button><button class="btn" id="sImport">読み込む</button></div>
     <div class="note">データはこのスマホの中にだけ保存され、どこにも送信されません。そのため機種変更やSafariのデータ削除で消えてしまいます。家を増やしたらときどき「書き出す」で保存しておいてください（書き出したファイルには名前が入るので、人に送らないでください）。</div>
     <h3>その他</h3>
-    <div class="btns" style="margin-top:4px"><button class="btn" id="sReset">今日の完了をリセット</button>${S.houses.length?'':'<button class="btn" id="sSample">お試しデータ</button>'}<button class="btn danger" id="sWipe">全データ削除</button></div>
+    <div class="btns" style="margin-top:4px"><button class="btn" id="sReset">今日の完了をリセット</button><button class="btn danger" id="sWipe">全データ削除</button></div>
     <div class="note">地図の画像は OpenStreetMap か国土地理院から読み込みます。そのとき相手のサーバーに伝わるのは「どのあたりの地図か」だけで、名前や新聞の情報は送られません。</div>
     <div class="btns"><button class="btn pri" id="sClose">閉じる</button></div>`;
   openSheet();
@@ -583,20 +583,6 @@ $('#importFile').addEventListener('change',async e=>{
     const done=S.done;S=fix({houses:d.houses,paths:d.paths,set:Object.assign({},S.set,d.set||{}),done});prunePaths();seg=null;save();setTiles();fillPapers();closeSheet();render();fitAll();toast('読み込みました');
   }catch(err){toast('このファイルは読み込めませんでした')}
 });
-function loadSample(){
-  const p=map.getCenter(),o=(a,b)=>({lat:p.lat+a*0.00045,lng:p.lng+b*0.00055});
-  const A=[0,1,2,3,4,5,6];
-  const mk=(pos,name,note,its)=>({id:uid(),...pos,name,note,items:its});
-  S.houses=[
-    mk(o(0,0),'お試し 佐藤','ポストは門の右',[{p:'読売',n:1,s:'朝',d:A}]),
-    mk(o(.4,.8),'お試し 鈴木','',[{p:'朝日',n:1,s:'朝',d:A},{p:'日経',n:1,s:'朝',d:[1,2,3,4,5]}]),
-    mk(o(1,1.4),'お試し 高橋','犬あり・静かに',[{p:'毎日',n:1,s:'朝',d:A}]),
-    mk(o(1.6,.9),'お試し 田中','',[{p:'スポニチ',n:1,s:'朝',d:[0,6]}]),
-    mk(o(2.1,.2),'お試し 伊藤','2階の集合ポスト 203',[{p:'読売',n:2,s:'朝',d:A}]),
-    mk(o(1.5,-.6),'お試し 渡辺','',[{p:'日経',n:1,s:'朝',d:[1,2,3,4,5,6]}])
-  ];
-  save();render();fitAll();toast('お試しデータを入れました。設定の「全データ削除」で消せます');
-}
 
 // ---- GPS ----
 let watchId=null,me=null,meLayer=L.layerGroup().addTo(map),follow=true,wake=null,lastFix=0;
@@ -679,7 +665,6 @@ document.addEventListener('click',e=>{
       else if(navigator.geolocation){toast('現在地を取得中…');navigator.geolocation.getCurrentPosition(p=>openForm(null,{lat:p.coords.latitude,lng:p.coords.longitude}),()=>toast('現在地を取得できません。地図をタップして追加してください'),{enableHighAccuracy:true,timeout:15000})}
       break;
     case 'tog':$('#panel').classList.toggle('min');renderSum();setTimeout(()=>map.invalidateSize(),250);break;
-    case 'sample':loadSample();break;
     case 'bx':$('#banner').classList.remove('show');break;
   }
 });
@@ -694,6 +679,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden){tick();if
 setInterval(tick,60000);
 new ResizeObserver(()=>map.invalidateSize()).observe($('#mapwrap'));
 render();
+if(S._cleaned){toast(`お試しデータ ${S._cleaned} 軒を削除しました`);delete S._cleaned;save()}
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
 </script>

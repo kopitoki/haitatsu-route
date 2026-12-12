@@ -34,7 +34,6 @@ header h1{font-size:18px;font-weight:800;margin:0;flex:1;letter-spacing:.02em;wh
 #days button{flex:1 1 0;max-width:40px;height:38px;border-radius:50%;font-weight:700;border:2px solid var(--line);position:relative}
 #days button.today::after{content:"";position:absolute;bottom:3px;left:50%;width:5px;height:5px;margin-left:-2.5px;border-radius:50%;background:var(--red)}
 #days button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
-#days button.sun{color:var(--red)}#days button.sun[aria-pressed=true]{color:var(--bg);background:var(--red);border-color:var(--red)}
 #sess{margin-left:auto;flex:none}
 #sess button{padding:2px 9px;min-height:36px;font-size:14px}
 #mapwrap{flex:1;position:relative;min-height:120px}
@@ -121,7 +120,6 @@ textarea{resize:vertical;min-height:64px}
 .wd{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin-top:8px}
 .wd button{min-height:40px;border-radius:8px;border:1.5px solid var(--line);font-weight:700}
 .wd button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
-.wd button.sun{color:var(--red)}.wd button.sun[aria-pressed=true]{background:var(--red);color:#fff;border-color:var(--red)}
 .quick{display:flex;gap:6px;margin-top:6px;flex-wrap:wrap}
 .quick button{font-size:13px;padding:4px 10px;min-height:34px;border-radius:999px;background:var(--soft)}
 .btns{display:flex;gap:8px;margin-top:16px;flex-wrap:wrap}
@@ -416,7 +414,7 @@ function fitAll(){
 // ---- 描画 ----
 function renderDays(){
   const t=now.getDay();
-  $('#days').innerHTML=DAYS.map((d,i)=>`<button data-d="${i}" class="${i===t?'today':''} ${i===0?'sun':''}" aria-pressed="${i===day}" aria-label="${d}曜${i===t?'（今日）':''}">${d}</button>`).join('')+
+  $('#days').innerHTML=DAYS.map((d,i)=>`<button data-d="${i}" class="${i===t?'today':''}" aria-pressed="${i===day}" aria-label="${d}曜${i===t?'（今日）':''}">${d}</button>`).join('')+
     (hasEve()?`<div class="seg" id="sess"><button data-s="朝" aria-pressed="${sess==='朝'}">朝</button><button data-s="夕" aria-pressed="${sess==='夕'}">夕</button></div>`:'');
 }
 function renderSum(){
@@ -508,7 +506,7 @@ function drawItems(){
     <div class="r1"><select class="paper" data-f="p" aria-label="新聞名"><option value="">新聞を選ぶ</option>${(it.p&&!PAPERS.includes(it.p)?[it.p,...PAPERS]:PAPERS).map(p=>`<option value="${esc(p)}" ${p===it.p?'selected':''}>${esc(p)}</option>`).join('')}</select>
     <input class="qty" type="number" inputmode="numeric" min="1" value="${it.n}" data-f="n" aria-label="部数">
     <button class="sm" data-rm="${k}" aria-label="この新聞を削除">✕</button></div>
-    <div class="wd">${DAYS.map((d,i)=>`<button type="button" class="${i===0?'sun':''}" data-wd="${i}" aria-pressed="${it.d.includes(i)}">${d}</button>`).join('')}</div>
+    <div class="wd">${DAYS.map((d,i)=>`<button type="button" data-wd="${i}" aria-pressed="${it.d.includes(i)}">${d}</button>`).join('')}</div>
     <div class="quick"><button type="button" data-q="all">毎日</button><button type="button" data-q="wk">平日</button><button type="button" data-q="ms">月〜土</button><button type="button" data-q="sun">日曜だけ</button><button type="button" data-q="none">クリア</button></div></div>`).join('');
 }
 $('#sheetBox').addEventListener('input',e=>{

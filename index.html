@@ -1,0 +1,520 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>配達ルート帳</title>
+<meta name="description" content="新聞配達のルート・配達先・曜日ごとの新聞を地図で管理し、配達完了をチェックするアプリ。データは端末内だけに保存。">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="配達ルート">
+<meta name="theme-color" content="#ffffff">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<link rel="stylesheet" href="lib/leaflet.css">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#111);--ink:light-dark(#111,#f2f2f2);--sub:light-dark(#666,#a8a8a8);--line:light-dark(#e3e3e3,#2c2c2c);--soft:light-dark(#f4f4f4,#1c1c1c);--red:#e4002b;--done:light-dark(#9a9a9a,#6d6d6d)}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 -apple-system,BlinkMacSystemFont,"Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif;overflow:hidden;display:flex;flex-direction:column;height:100dvh}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+header{padding:calc(env(safe-area-inset-top) + 8px) 12px 8px;display:flex;align-items:center;gap:8px;border-bottom:3px solid var(--ink)}
+header h1{font-size:18px;font-weight:800;margin:0;flex:1;letter-spacing:.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.seg{display:flex;border:2px solid var(--ink);border-radius:10px;overflow:hidden}
+.seg button{padding:6px 12px;min-height:38px;font-weight:700;font-size:15px}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.icon{width:44px;height:44px;display:grid;place-items:center;border-radius:10px}
+.icon svg{width:24px;height:24px}
+#days{display:flex;gap:4px;padding:8px 12px;align-items:center;overflow-x:auto;scrollbar-width:none}
+#days button{flex:1 1 0;max-width:40px;height:38px;border-radius:50%;font-weight:700;border:2px solid var(--line);position:relative}
+#days button.today::after{content:"";position:absolute;bottom:3px;left:50%;width:5px;height:5px;margin-left:-2.5px;border-radius:50%;background:var(--red)}
+#days button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+#days button.sun{color:var(--red)}#days button.sun[aria-pressed=true]{color:var(--bg);background:var(--red);border-color:var(--red)}
+#sess{margin-left:auto;flex:none}
+#sess button{padding:2px 9px;min-height:36px;font-size:14px}
+#mapwrap{flex:1;position:relative;min-height:120px}
+#map{position:absolute;inset:0;background:var(--soft)}
+.fabs{position:absolute;right:10px;top:10px;z-index:500;display:flex;flex-direction:column;gap:8px}
+.fab{width:48px;height:48px;border-radius:12px;background:var(--bg);color:var(--ink);box-shadow:0 1px 6px rgba(0,0,0,.25);display:grid;place-items:center;font-size:11px;font-weight:800}
+.fab svg{width:24px;height:24px}
+.fab.on{background:var(--red);color:#fff}
+#hint{position:absolute;left:10px;right:68px;top:10px;z-index:500;background:var(--ink);color:var(--bg);border-radius:10px;padding:8px 12px;font-size:14px;font-weight:600;display:none}
+#banner{position:absolute;left:10px;right:10px;bottom:10px;z-index:600;background:var(--bg);border:3px solid var(--red);border-radius:14px;padding:10px 12px;display:none;align-items:center;gap:10px;box-shadow:0 4px 16px rgba(0,0,0,.25)}
+#banner.show{display:flex}
+#banner p{margin:0;flex:1;font-size:15px;line-height:1.35}
+#banner small{display:block;color:var(--sub);font-size:13px}
+#panel{background:var(--bg);border-top:1px solid var(--line);display:flex;flex-direction:column;height:44dvh;transition:height .2s;padding-bottom:env(safe-area-inset-bottom)}
+#panel.min{height:auto}
+#panel.min #list,#panel.min #next{display:none}
+#sum{display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid var(--line)}
+#sum .t{flex:1;font-size:14px;line-height:1.35}
+#sum b{font-size:20px;font-variant-numeric:tabular-nums}
+#sum .papers{color:var(--sub);font-size:13px;display:block}
+#next{display:flex;align-items:center;gap:10px;padding:10px 12px;background:var(--soft);border-bottom:1px solid var(--line)}
+#next:empty{display:none}
+#next .info{flex:1}
+#next .lbl{font-size:12px;color:var(--red);font-weight:800}
+#next .nm{font-size:19px;font-weight:800;line-height:1.25}
+#next .it{font-size:14px;color:var(--sub)}
+.big{background:var(--red);color:#fff;font-weight:800;font-size:17px;border-radius:12px;padding:0 18px;min-height:56px;min-width:96px}
+#list{list-style:none;margin:0;padding:0;overflow-y:auto;flex:1;overscroll-behavior:contain}
+.row{display:flex;align-items:center;gap:10px;padding:8px 12px;border-bottom:1px solid var(--line)}
+.row.flash{animation:fl 1s}
+@keyframes fl{from{background:light-dark(#ffe1e6,#4a1620)}to{background:transparent}}
+.num{flex:none;width:30px;height:30px;border-radius:50%;background:var(--ink);color:var(--bg);display:grid;place-items:center;font-weight:800;font-size:14px;font-variant-numeric:tabular-nums}
+.row.isnext .num{background:var(--red);color:#fff}
+.row.done .num{background:var(--done);color:var(--bg)}
+.row.done .info{opacity:.5}
+.row.done .info .nm{text-decoration:line-through}
+.row.off .num{background:var(--bg);color:var(--ink);border:2px solid var(--done)}
+.row .info{flex:1;text-align:left;padding:2px 0}
+.row .nm{font-weight:700;display:block}
+.row .it,.row .nt{display:block;font-size:13px;color:var(--sub);line-height:1.4}
+.row .nt{color:light-dark(#9a5b00,#e0a64a)}
+.chk{flex:none;min-width:72px;min-height:44px;border-radius:10px;border:2px solid var(--ink);font-weight:800;font-size:15px}
+.row.done .chk{background:var(--done);border-color:var(--done);color:var(--bg)}
+.sm{flex:none;min-width:44px;min-height:44px;border-radius:10px;border:1.5px solid var(--line);font-weight:700;font-size:14px;display:grid;place-items:center}
+.empty{padding:20px 16px;color:var(--sub);font-size:15px}
+.empty .big{margin-top:12px;background:var(--ink);color:var(--bg)}
+.pin{width:30px;height:30px;border-radius:50%;background:#111;color:#fff;display:grid;place-items:center;font:800 13px/1 -apple-system,sans-serif;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.4)}
+.pin.next{background:var(--red);width:36px;height:36px;margin:-3px;font-size:15px;box-shadow:0 0 0 4px rgba(228,0,43,.3)}
+.pin.done{background:#a8a8a8}
+.pin.off{background:#fff;color:#111;border:2px solid #888}
+.pin.sel{outline:3px solid #ffbf00}
+.me{width:18px;height:18px;border-radius:50%;background:#1a73e8;border:3px solid #fff;box-shadow:0 0 0 2px rgba(26,115,232,.35)}
+#sheet{position:fixed;inset:0;z-index:2000;background:rgba(0,0,0,.45);display:none;align-items:flex-end}
+#sheet.show{display:flex}
+#sheet .box{background:var(--bg);width:100%;max-height:92dvh;overflow-y:auto;border-radius:18px 18px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom));overscroll-behavior:contain}
+#sheet h2{margin:0 0 12px;font-size:20px}
+#sheet h3{margin:18px 0 6px;font-size:15px}
+label.f{display:block;margin-bottom:12px;font-size:14px;font-weight:700}
+label.f input,label.f textarea,label.f select{display:block;width:100%;margin-top:4px;padding:10px;border:1.5px solid var(--line);border-radius:10px;background:var(--bg);font-size:16px;font-weight:400}
+textarea{resize:vertical;min-height:64px}
+.item{border:1.5px solid var(--line);border-radius:12px;padding:10px;margin-bottom:10px}
+.item .r1{display:flex;gap:6px;align-items:center}
+.item .r1 input,.item .r1 select{padding:8px;border:1.5px solid var(--line);border-radius:8px;background:var(--bg);font-size:16px;min-height:44px}
+.item .paper{flex:1}
+.item .qty{width:64px;text-align:center}
+.wd{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin-top:8px}
+.wd button{min-height:40px;border-radius:8px;border:1.5px solid var(--line);font-weight:700}
+.wd button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.wd button.sun{color:var(--red)}.wd button.sun[aria-pressed=true]{background:var(--red);color:#fff;border-color:var(--red)}
+.quick{display:flex;gap:6px;margin-top:6px;flex-wrap:wrap}
+.quick button{font-size:13px;padding:4px 10px;min-height:34px;border-radius:999px;background:var(--soft)}
+.btns{display:flex;gap:8px;margin-top:16px;flex-wrap:wrap}
+.btn{min-height:48px;padding:0 16px;border-radius:12px;font-weight:800;border:2px solid var(--ink)}
+.btn.pri{background:var(--ink);color:var(--bg);flex:1}
+.btn.danger{border-color:var(--red);color:var(--red)}
+.opt{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line);font-size:15px}
+.opt span{flex:1}
+.opt small{display:block;color:var(--sub);font-size:13px}
+.opt input[type=checkbox]{width:24px;height:24px;accent-color:var(--red)}
+.opt select{padding:8px;border-radius:8px;border:1.5px solid var(--line);background:var(--bg);font-size:16px}
+.note{font-size:13px;color:var(--sub);background:var(--soft);border-radius:10px;padding:10px 12px;margin-top:12px;line-height:1.6}
+#toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:3000;background:var(--ink);color:var(--bg);padding:10px 14px;border-radius:12px;display:none;align-items:center;gap:12px;font-size:15px;max-width:92vw;box-shadow:0 4px 16px rgba(0,0,0,.3)}
+#toast.show{display:flex}
+#toast button{color:#ff8fa3;font-weight:800;min-height:36px}
+.leaflet-control-attribution{font-size:10px}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <h1>配達ルート帳</h1>
+  <div class="seg" id="mode" role="group" aria-label="モード">
+    <button data-m="deliver" aria-pressed="true">配達</button>
+    <button data-m="edit" aria-pressed="false">編集</button>
+  </div>
+  <button class="icon" id="openSet" aria-label="設定"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+</header>
+<div id="days" role="group" aria-label="曜日"></div>
+<div id="mapwrap">
+  <div id="map"></div>
+  <div id="hint">地図をタップすると家を追加できます。ピンは長押しで動かせます。</div>
+  <div class="fabs">
+    <button class="fab" id="gps" aria-label="GPS"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></button>
+    <button class="fab" id="fit" aria-label="ルート全体を表示"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+    <button class="fab" id="addHere" aria-label="現在地に家を追加" style="display:none">ここに<br>追加</button>
+  </div>
+  <div id="banner"></div>
+</div>
+<section id="panel">
+  <div id="sum"></div>
+  <div id="next"></div>
+  <ul id="list"></ul>
+</section>
+<div id="sheet" role="dialog" aria-modal="true"><div class="box" id="sheetBox"></div></div>
+<div id="toast" role="status"><span id="toastMsg"></span><button id="toastBtn">取り消す</button></div>
+<datalist id="paperList"></datalist>
+<input type="file" id="importFile" accept="application/json,.json" hidden>
+
+<script src="lib/leaflet.js"></script>
+<script>
+{
+const KEY='np-route-v1';
+const DAYS=['日','月','火','水','木','金','土'];
+const PAPERS=['読売','朝日','毎日','日経','産経','東京','中日','スポニチ','日刊スポーツ','報知','サンスポ','デイリー','日経MJ','聖教','赤旗'];
+const TILES={
+  osm:{url:'https://tile.openstreetmap.org/{z}/{x}/{y}.png',o:{maxZoom:20,maxNativeZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}},
+  gsi:{url:'https://cyberjapandata.gsi.go.jp/xyz/std/{z}/{x}/{y}.png',o:{maxZoom:20,maxNativeZoom:18,attribution:'<a href="https://maps.gsi.go.jp/development/ichiran.html">国土地理院</a>'}}
+};
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const dkey=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+
+function fix(s){
+  s=s&&typeof s==='object'?s:{};
+  s.houses=Array.isArray(s.houses)?s.houses:[];
+  s.houses.forEach(h=>{h.id=h.id||uid();h.items=Array.isArray(h.items)?h.items:[];h.items.forEach(i=>{i.d=Array.isArray(i.d)?i.d:[];i.n=+i.n||1;i.s=i.s==='夕'?'夕':'朝'})});
+  s.set=Object.assign({radius:15,auto:false,hide:false,tiles:'osm',center:null},s.set||{});
+  s.done=s.done&&typeof s.done==='object'?s.done:{};
+  return s;
+}
+function load(){try{return fix(JSON.parse(localStorage.getItem(KEY)))}catch(e){return fix({})}}
+let S=load();
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast('保存できませんでした。容量またはブラウザの設定を確認してください')}}
+// 30日より古い完了記録を消す
+{const lim=dkey(new Date(Date.now()-30*864e5));for(const k of Object.keys(S.done))if(k.slice(0,10)<lim)delete S.done[k];save()}
+if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
+
+let now=new Date(),day=now.getDay(),sess='朝',mode='deliver',selId=null,editing=null,skipAuto=new Set();
+const isToday=()=>day===now.getDay();
+const items=(h,d=day,s=sess)=>h.items.filter(i=>i.d.includes(d)&&i.s===s);
+const route=()=>S.houses.filter(h=>items(h).length);
+const doneArr=()=>{const k=dkey(now)+sess;return S.done[k]||(S.done[k]=[])};
+const isDone=id=>isToday()&&(S.done[dkey(now)+sess]||[]).includes(id);
+const nextHouse=()=>isToday()?route().find(h=>!isDone(h.id)):null;
+const hasEve=()=>S.houses.some(h=>h.items.some(i=>i.s==='夕'));
+const nm=(h,n)=>S.set.hide?`${n}番の家`:(h.name||`${n}番の家`);
+function dayLabel(d){
+  const a=[...new Set(d)].sort((x,y)=>x-y),k=a.join('');
+  if(a.length===7)return '毎日';if(k==='12345')return '平日';if(k==='123456')return '月〜土';if(k==='06')return '土日';if(!a.length)return '配達日なし';
+  return a.map(i=>DAYS[i]).join('');
+}
+const itemText=(list,withDays)=>list.map(i=>`${esc(i.p||'(新聞名なし)')}${i.n>1?'×'+i.n:''}${withDays?`<span style="opacity:.75">（${dayLabel(i.d)}${i.s==='夕'?'・夕刊':''}）</span>`:''}`).join('　');
+
+// ---- 地図 ----
+const map=L.map('map',{zoomControl:false,attributionControl:true});
+const c=S.set.center;
+map.setView(c?[c[0],c[1]]:[35.681,139.767],c?c[2]:16);
+let tile=null;
+function setTiles(){if(tile)map.removeLayer(tile);const t=TILES[S.set.tiles]||TILES.osm;tile=L.tileLayer(t.url,t.o).addTo(map)}
+setTiles();
+map.on('moveend',()=>{const p=map.getCenter();S.set.center=[+p.lat.toFixed(6),+p.lng.toFixed(6),map.getZoom()];save()});
+const layer=L.layerGroup().addTo(map);
+map.on('click',e=>{if(mode==='edit')openForm(null,e.latlng)});
+
+function drawMap(){
+  layer.clearLayers();
+  const r=route(),nx=nextHouse(),edit=mode==='edit';
+  const list=edit?S.houses:r,pts=[];
+  list.forEach((h,i)=>{
+    const on=r.includes(h),dn=!edit&&isDone(h.id),n=i+1;
+    let cls='pin';
+    if(edit&&!on)cls+=' off';else if(dn)cls+=' done';else if(!edit&&nx&&h.id===nx.id)cls+=' next';
+    if(h.id===selId)cls+=' sel';
+    const m=L.marker([h.lat,h.lng],{icon:L.divIcon({className:'',html:`<div class="${cls}">${dn?'✓':n}</div>`,iconSize:[30,30],iconAnchor:[15,15]}),draggable:edit,zIndexOffset:cls.includes('next')?1000:0,keyboard:false});
+    m.on('click',()=>onPin(h.id));
+    m.on('dragend',ev=>{const p=ev.target.getLatLng();h.lat=p.lat;h.lng=p.lng;save();drawMap();toast('位置を移動しました')});
+    layer.addLayer(m);pts.push([h.lat,h.lng]);
+  });
+  if(pts.length>1)layer.addLayer(L.polyline(pts,{color:'#e4002b',weight:3,opacity:.65,dashArray:edit?'6 8':null,interactive:false}));
+  if(me)drawMe();
+}
+function onPin(id){
+  if(mode==='edit'){openForm(id);return}
+  selId=id;render();
+  const el=document.querySelector(`.row[data-id="${CSS.escape(id)}"]`);
+  if(el){$('#panel').classList.remove('min');el.scrollIntoView({block:'center',behavior:'smooth'});el.classList.remove('flash');void el.offsetWidth;el.classList.add('flash')}
+}
+function fitAll(){
+  const l=(mode==='edit'?S.houses:route());
+  if(!l.length){toast('表示する家がありません');return}
+  map.fitBounds(L.latLngBounds(l.map(h=>[h.lat,h.lng])).pad(.15),{maxZoom:18});
+}
+
+// ---- 描画 ----
+function renderDays(){
+  const t=now.getDay();
+  $('#days').innerHTML=DAYS.map((d,i)=>`<button data-d="${i}" class="${i===t?'today':''} ${i===0?'sun':''}" aria-pressed="${i===day}" aria-label="${d}曜${i===t?'（今日）':''}">${d}</button>`).join('')+
+    (hasEve()?`<div class="seg" id="sess"><button data-s="朝" aria-pressed="${sess==='朝'}">朝</button><button data-s="夕" aria-pressed="${sess==='夕'}">夕</button></div>`:'');
+}
+function renderSum(){
+  const r=route();
+  if(mode==='edit'){
+    $('#sum').innerHTML=`<div class="t"><b>${S.houses.length}</b> 軒 登録中<span class="papers">${DAYS[day]}曜${sess==='夕'?'夕刊':''}に配るのは ${r.length} 軒（白いピンは配達なし）</span></div><button class="sm" id="tog" aria-label="一覧の開閉">${$('#panel').classList.contains('min')?'▲':'▼'}</button>`;
+    return;
+  }
+  const cnt={};r.forEach(h=>items(h).forEach(i=>{const k=i.p||'(新聞名なし)';cnt[k]=(cnt[k]||0)+i.n}));
+  const papers=Object.entries(cnt).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`${esc(k)} ${v}`).join('・');
+  const left=r.filter(h=>!isDone(h.id)).length;
+  $('#sum').innerHTML=`<div class="t">${isToday()
+      ?`今日 ${DAYS[day]}曜${sess==='夕'?'夕刊':''}　残り <b>${left}</b> / ${r.length} 軒`
+      :`<span style="color:var(--red);font-weight:800">${DAYS[day]}曜の予定（見るだけ）</span>　${r.length} 軒`}
+    <span class="papers">${papers?'必要部数: '+papers:'この曜日の配達はありません'}</span></div>
+    <button class="sm" id="tog" aria-label="一覧の開閉">${$('#panel').classList.contains('min')?'▲':'▼'}</button>`;
+}
+function renderNext(){
+  const nx=mode==='deliver'?nextHouse():null;
+  if(!nx){
+    $('#next').innerHTML=mode==='deliver'&&isToday()&&route().length?`<div class="info"><div class="nm">全部配り終わりました</div><div class="it">おつかれさまでした</div></div>`:'';
+    return;
+  }
+  const n=route().indexOf(nx)+1;
+  $('#next').innerHTML=`<div class="info"><div class="lbl">次の家　${n}番</div><div class="nm">${esc(nm(nx,n))}</div><div class="it">${itemText(items(nx))}</div>${nx.note?`<div class="it" style="color:light-dark(#9a5b00,#e0a64a)">${esc(nx.note)}</div>`:''}</div><button class="big" data-done="${esc(nx.id)}">完了</button>`;
+}
+function renderList(){
+  const L_=$('#list');
+  if(!S.houses.length){
+    L_.innerHTML=`<li class="empty">${mode==='edit'?'地図をタップして、配達する家を順番に追加してください。右上の「ここに追加」で今いる場所にも追加できます。':'まだ家が登録されていません。上の「編集」に切り替えて、地図をタップして家を追加してください。'}<br><button class="big" id="sample">お試しデータで試す</button></li>`;
+    return;
+  }
+  if(mode==='edit'){
+    L_.innerHTML=S.houses.map((h,i)=>`<li class="row ${items(h).length?'':'off'}" data-id="${esc(h.id)}">
+      <span class="num">${i+1}</span>
+      <button class="info" data-edit="${esc(h.id)}"><span class="nm">${esc(nm(h,i+1))}</span><span class="it">${itemText(h.items,true)||'新聞が未登録'}</span>${h.note?`<span class="nt">${esc(h.note)}</span>`:''}</button>
+      <button class="sm" data-up="${i}" aria-label="順番を上へ" ${i?'':'disabled style="opacity:.3"'}>↑</button>
+      <button class="sm" data-down="${i}" aria-label="順番を下へ" ${i<S.houses.length-1?'':'disabled style="opacity:.3"'}>↓</button></li>`).join('');
+    return;
+  }
+  const r=route(),nx=nextHouse();
+  if(!r.length){L_.innerHTML=`<li class="empty">${DAYS[day]}曜${sess==='夕'?'の夕刊':''}は配達する家がありません。</li>`;return}
+  L_.innerHTML=r.map((h,i)=>{const dn=isDone(h.id);return `<li class="row ${dn?'done':''} ${nx&&nx.id===h.id?'isnext':''}" data-id="${esc(h.id)}">
+      <span class="num">${dn?'✓':i+1}</span>
+      <button class="info" data-pan="${esc(h.id)}"><span class="nm">${esc(nm(h,i+1))}</span><span class="it">${itemText(items(h))}</span>${h.note?`<span class="nt">${esc(h.note)}</span>`:''}</button>
+      ${isToday()?`<button class="chk" data-done="${esc(h.id)}">${dn?'済':'完了'}</button>`:''}</li>`}).join('');
+}
+function render(){
+  document.querySelectorAll('#mode button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===mode));
+  $('#hint').style.display=mode==='edit'?'block':'none';
+  $('#addHere').style.display=mode==='edit'?'grid':'none';
+  if(!hasEve())sess='朝';
+  renderDays();renderSum();renderNext();renderList();drawMap();checkNear();
+}
+
+// ---- 完了 ----
+function setDone(id,v,quiet){
+  if(!isToday())return;
+  const a=doneArr(),i=a.indexOf(id);
+  if(v&&i<0)a.push(id);if(!v&&i>=0)a.splice(i,1);
+  save();selId=null;render();
+  if(v&&!quiet){const h=S.houses.find(x=>x.id===id),n=route().indexOf(h)+1;toast(`${nm(h,n)} を完了にしました`,()=>{skipAuto.add(id);setDone(id,false,true)})}
+  if(v){const nx=nextHouse();if(nx){const el=document.querySelector(`.row[data-id="${CSS.escape(nx.id)}"]`);el&&el.scrollIntoView({block:'nearest',behavior:'smooth'})}}
+}
+
+// ---- 入力フォーム ----
+function openForm(id,latlng){
+  const h=id?S.houses.find(x=>x.id===id):null;
+  editing=h?{id:h.id,lat:h.lat,lng:h.lng,name:h.name||'',note:h.note||'',items:h.items.map(i=>({...i,d:[...i.d]})),pos:S.houses.indexOf(h)+1}
+    :{id:null,lat:latlng.lat,lng:latlng.lng,name:'',note:'',items:[{p:'',n:1,s:'朝',d:[0,1,2,3,4,5,6]}],pos:S.houses.length+1};
+  const max=S.houses.length+(h?0:1);
+  $('#sheetBox').innerHTML=`<h2>${h?'家の情報を編集':'家を追加'}</h2>
+    <label class="f">名前・表札<input id="fName" value="${esc(editing.name)}" placeholder="例：山田" autocomplete="off"></label>
+    <label class="f">メモ（目印・注意）<textarea id="fNote" placeholder="例：ポストは裏口。犬あり">${esc(editing.note)}</textarea></label>
+    <label class="f">配達の順番（1〜${max}）<input id="fPos" type="number" inputmode="numeric" min="1" max="${max}" value="${editing.pos}"></label>
+    <h3>配る新聞</h3><div id="fItems"></div>
+    <button class="btn" id="fAdd" style="width:100%">＋ 新聞を追加</button>
+    <div class="btns">${h?'<button class="btn danger" id="fDel">削除</button>':''}<button class="btn" id="fCancel">やめる</button><button class="btn pri" id="fSave">保存</button></div>`;
+  drawItems();openSheet();
+  if(!h)setTimeout(()=>$('#fName').focus(),250);
+}
+function drawItems(){
+  $('#fItems').innerHTML=editing.items.map((it,k)=>`<div class="item" data-k="${k}">
+    <div class="r1"><input class="paper" list="paperList" placeholder="新聞名" value="${esc(it.p)}" data-f="p" aria-label="新聞名">
+    <input class="qty" type="number" inputmode="numeric" min="1" value="${it.n}" data-f="n" aria-label="部数">
+    <select data-f="s" aria-label="朝刊か夕刊"><option value="朝" ${it.s==='朝'?'selected':''}>朝刊</option><option value="夕" ${it.s==='夕'?'selected':''}>夕刊</option></select>
+    <button class="sm" data-rm="${k}" aria-label="この新聞を削除">✕</button></div>
+    <div class="wd">${DAYS.map((d,i)=>`<button type="button" class="${i===0?'sun':''}" data-wd="${i}" aria-pressed="${it.d.includes(i)}">${d}</button>`).join('')}</div>
+    <div class="quick"><button type="button" data-q="all">毎日</button><button type="button" data-q="wk">平日</button><button type="button" data-q="ms">月〜土</button><button type="button" data-q="sun">日曜だけ</button><button type="button" data-q="none">クリア</button></div></div>`).join('');
+}
+$('#sheetBox').addEventListener('input',e=>{
+  const it=e.target.closest('.item');if(!it||!editing)return;
+  const o=editing.items[+it.dataset.k],f=e.target.dataset.f;
+  if(f==='p')o.p=e.target.value.trim();if(f==='n')o.n=Math.max(1,parseInt(e.target.value)||1);if(f==='s')o.s=e.target.value;
+});
+$('#sheetBox').addEventListener('change',e=>{const it=e.target.closest('.item');if(it&&e.target.dataset.f==='s')editing.items[+it.dataset.k].s=e.target.value});
+$('#sheetBox').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  const it=b.closest('.item'),o=it&&editing?editing.items[+it.dataset.k]:null;
+  if(b.dataset.wd!=null&&o){const d=+b.dataset.wd,i=o.d.indexOf(d);i<0?o.d.push(d):o.d.splice(i,1);b.setAttribute('aria-pressed',i<0);return}
+  if(b.dataset.q&&o){o.d={all:[0,1,2,3,4,5,6],wk:[1,2,3,4,5],ms:[1,2,3,4,5,6],sun:[0],none:[]}[b.dataset.q];drawItems();return}
+  if(b.dataset.rm!=null){editing.items.splice(+b.dataset.rm,1);drawItems();return}
+  switch(b.id){
+    case 'fAdd':editing.items.push({p:'',n:1,s:'朝',d:[0,1,2,3,4,5,6]});drawItems();break;
+    case 'fCancel':closeSheet();break;
+    case 'fDel':{const h=S.houses.find(x=>x.id===editing.id);if(confirm(`「${h.name||'この家'}」を削除しますか？`)){S.houses=S.houses.filter(x=>x.id!==editing.id);save();closeSheet();render();toast('削除しました')}break}
+    case 'fSave':{
+      const name=$('#fName').value.trim(),note=$('#fNote').value.trim();
+      const its=editing.items.filter(i=>i.p||i.d.length).map(i=>({p:i.p,n:i.n,s:i.s,d:[...new Set(i.d)].sort()}));
+      let h=editing.id?S.houses.find(x=>x.id===editing.id):null;
+      if(h){Object.assign(h,{name,note,items:its});S.houses.splice(S.houses.indexOf(h),1)}
+      else h={id:uid(),lat:editing.lat,lng:editing.lng,name,note,items:its};
+      const pos=Math.min(Math.max(1,parseInt($('#fPos').value)||S.houses.length+1),S.houses.length+1);
+      S.houses.splice(pos-1,0,h);
+      its.forEach(i=>i.p&&addPaper(i.p));
+      save();closeSheet();render();toast('保存しました');break;
+    }
+    // 設定
+    case 'sClose':closeSheet();break;
+    case 'sExport':exportData();break;
+    case 'sImport':$('#importFile').click();break;
+    case 'sReset':{const k=dkey(now)+sess;if(confirm('今日の完了チェックをすべて外しますか？')){delete S.done[k];save();render();closeSheet();toast('今日の完了を外しました')}break}
+    case 'sSample':closeSheet();loadSample();break;
+    case 'sWipe':if(confirm('登録したすべての家と記録を、このスマホから削除します。元に戻せません。先にバックアップを書き出しましたか？')&&confirm('本当に全部削除しますか？')){S=fix({set:S.set});save();closeSheet();render();toast('全データを削除しました')}break;
+  }
+});
+function addPaper(p){S.set.papers=S.set.papers||[];if(!PAPERS.includes(p)&&!S.set.papers.includes(p))S.set.papers.push(p);fillPapers()}
+function fillPapers(){$('#paperList').innerHTML=[...PAPERS,...(S.set.papers||[])].map(p=>`<option value="${esc(p)}">`).join('')}
+fillPapers();
+function openSheet(){$('#sheet').classList.add('show')}
+function closeSheet(){$('#sheet').classList.remove('show');editing=null}
+$('#sheet').addEventListener('click',e=>{if(e.target.id==='sheet')closeSheet()});
+
+// ---- 設定 ----
+function openSettings(){
+  const s=S.set;
+  $('#sheetBox').innerHTML=`<h2>設定</h2>
+    <div class="opt"><span>近づいたら自動で完了<small>オフの時は「完了にする」ボタンを出すだけ</small></span><input type="checkbox" id="sAuto" ${s.auto?'checked':''}></div>
+    <div class="opt"><span>「近い」と判定する距離<small>家が密集しているなら小さめに</small></span><select id="sRad">${[8,10,15,20,30].map(v=>`<option value="${v}" ${s.radius==v?'selected':''}>${v}m</option>`).join('')}</select></div>
+    <div class="opt"><span>名前を隠す<small>人に画面を見られる場面用。番号だけ表示</small></span><input type="checkbox" id="sHide" ${s.hide?'checked':''}></div>
+    <div class="opt"><span>地図の種類</span><select id="sTile"><option value="osm" ${s.tiles==='osm'?'selected':''}>OpenStreetMap</option><option value="gsi" ${s.tiles==='gsi'?'selected':''}>国土地理院</option></select></div>
+    <h3>バックアップ</h3>
+    <div class="btns" style="margin-top:4px"><button class="btn" id="sExport">書き出す</button><button class="btn" id="sImport">読み込む</button></div>
+    <div class="note">データはこのスマホの中にだけ保存され、どこにも送信されません。そのため機種変更やSafariのデータ削除で消えてしまいます。家を増やしたらときどき「書き出す」で保存しておいてください（書き出したファイルには名前が入るので、人に送らないでください）。</div>
+    <h3>その他</h3>
+    <div class="btns" style="margin-top:4px"><button class="btn" id="sReset">今日の完了をリセット</button>${S.houses.length?'':'<button class="btn" id="sSample">お試しデータ</button>'}<button class="btn danger" id="sWipe">全データ削除</button></div>
+    <div class="note">地図の画像は OpenStreetMap か国土地理院から読み込みます。そのとき相手のサーバーに伝わるのは「どのあたりの地図か」だけで、名前や新聞の情報は送られません。</div>
+    <div class="btns"><button class="btn pri" id="sClose">閉じる</button></div>`;
+  openSheet();
+}
+$('#sheetBox').addEventListener('change',e=>{
+  const t=e.target;
+  if(t.id==='sAuto'){S.set.auto=t.checked;skipAuto.clear()}
+  else if(t.id==='sRad')S.set.radius=+t.value;
+  else if(t.id==='sHide')S.set.hide=t.checked;
+  else if(t.id==='sTile'){S.set.tiles=t.value;setTiles()}
+  else return;
+  save();render();
+});
+async function exportData(){
+  const out={app:'haitatsu-route',v:1,exported:new Date().toISOString(),houses:S.houses,set:S.set};
+  const name=`haitatsu-backup-${dkey(new Date())}.json`;
+  const file=new File([JSON.stringify(out,null,1)],name,{type:'application/json'});
+  try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:'配達ルート帳バックアップ'});return}}catch(e){if(e.name==='AbortError')return}
+  const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000);
+}
+$('#importFile').addEventListener('change',async e=>{
+  const f=e.target.files[0];e.target.value='';if(!f)return;
+  try{
+    const d=JSON.parse(await f.text());
+    if(!Array.isArray(d.houses))throw 0;
+    if(!confirm(`バックアップの ${d.houses.length} 軒で、今のデータを置き換えますか？`))return;
+    const done=S.done;S=fix({houses:d.houses,set:Object.assign({},S.set,d.set||{}),done});save();setTiles();fillPapers();closeSheet();render();fitAll();toast('読み込みました');
+  }catch(err){toast('このファイルは読み込めませんでした')}
+});
+function loadSample(){
+  const p=map.getCenter(),o=(a,b)=>({lat:p.lat+a*0.00045,lng:p.lng+b*0.00055});
+  const A=[0,1,2,3,4,5,6];
+  const mk=(pos,name,note,its)=>({id:uid(),...pos,name,note,items:its});
+  S.houses=[
+    mk(o(0,0),'お試し 佐藤','ポストは門の右',[{p:'読売',n:1,s:'朝',d:A}]),
+    mk(o(.4,.8),'お試し 鈴木','',[{p:'朝日',n:1,s:'朝',d:A},{p:'日経',n:1,s:'朝',d:[1,2,3,4,5]}]),
+    mk(o(1,1.4),'お試し 高橋','犬あり・静かに',[{p:'毎日',n:1,s:'朝',d:A}]),
+    mk(o(1.6,.9),'お試し 田中','',[{p:'スポニチ',n:1,s:'朝',d:[0,6]}]),
+    mk(o(2.1,.2),'お試し 伊藤','2階の集合ポスト 203',[{p:'読売',n:2,s:'朝',d:A}]),
+    mk(o(1.5,-.6),'お試し 渡辺','',[{p:'日経',n:1,s:'朝',d:[1,2,3,4,5,6]},{p:'日経',n:1,s:'夕',d:[1,2,3,4,5]}])
+  ];
+  save();render();fitAll();toast('お試しデータを入れました。設定の「全データ削除」で消せます');
+}
+
+// ---- GPS ----
+let watchId=null,me=null,meLayer=L.layerGroup().addTo(map),follow=true,wake=null,lastFix=0;
+function drawMe(){
+  meLayer.clearLayers();if(!me)return;
+  meLayer.addLayer(L.circle([me.lat,me.lng],{radius:me.acc,color:'#1a73e8',weight:1,fillOpacity:.1,interactive:false}));
+  meLayer.addLayer(L.marker([me.lat,me.lng],{icon:L.divIcon({className:'',html:'<div class="me"></div>',iconSize:[18,18],iconAnchor:[9,9]}),interactive:false,zIndexOffset:2000}));
+}
+function gpsStart(){
+  if(!navigator.geolocation){toast('このブラウザでは位置情報が使えません');return}
+  follow=true;$('#gps').classList.add('on');toast('GPSをオンにしました。画面はつけたままにしてください');
+  watchId=navigator.geolocation.watchPosition(p=>{
+    const first=!me;me={lat:p.coords.latitude,lng:p.coords.longitude,acc:Math.round(p.coords.accuracy)};lastFix=Date.now();
+    drawMe();if(first)map.setView([me.lat,me.lng],Math.max(map.getZoom(),17));else if(follow)map.panTo([me.lat,me.lng],{animate:true});
+    checkNear();
+  },err=>{
+    toast(err.code===1?'位置情報が許可されていません。iPhoneの設定 → プライバシー → 位置情報サービス → Safari（またはこのアプリ）を「使用中のみ」にしてください':'現在地を取得できません');
+    if(err.code===1)gpsStop();
+  },{enableHighAccuracy:true,maximumAge:3000,timeout:20000});
+  keepAwake();
+}
+function gpsStop(){if(watchId!=null)navigator.geolocation.clearWatch(watchId);watchId=null;me=null;meLayer.clearLayers();$('#gps').classList.remove('on');releaseAwake();checkNear()}
+async function keepAwake(){try{if('wakeLock' in navigator&&!wake)wake=await navigator.wakeLock.request('screen');wake&&wake.addEventListener('release',()=>{wake=null})}catch(e){}}
+function releaseAwake(){try{wake&&wake.release()}catch(e){}wake=null}
+map.on('dragstart',()=>{if(watchId!=null)follow=false});
+const dist=(a,b)=>{const R=6371e3,r=Math.PI/180,dl=(b.lat-a.lat)*r,dn=(b.lng-a.lng)*r,x=Math.sin(dl/2)**2+Math.cos(a.lat*r)*Math.cos(b.lat*r)*Math.sin(dn/2)**2;return 2*R*Math.asin(Math.sqrt(x))};
+function checkNear(){
+  const B=$('#banner');
+  if(!me||mode!=='deliver'||!isToday()){B.classList.remove('show');return}
+  const r=route(),cand=r.filter(h=>!isDone(h.id)).map(h=>({h,d:dist(me,h)})).sort((a,b)=>a.d-b.d)[0];
+  const rad=S.set.radius;
+  for(const id of [...skipAuto]){const h=S.houses.find(x=>x.id===id);if(!h||dist(me,h)>rad*2)skipAuto.delete(id)}
+  if(!cand||cand.d>rad){
+    if(me.acc>40){B.innerHTML=`<p>GPSの精度が低いです（誤差 約${me.acc}m）<small>建物の陰ではずれやすいので、ボタンで完了にしてください</small></p><button class="sm" id="bx" aria-label="閉じる">✕</button>`;B.classList.add('show')}
+    else B.classList.remove('show');
+    return;
+  }
+  const h=cand.h,n=r.indexOf(h)+1;
+  if(S.set.auto&&me.acc<=Math.max(rad*2,20)&&!skipAuto.has(h.id)){B.classList.remove('show');setDone(h.id,true);return}
+  B.innerHTML=`<p><b>${n}番 ${esc(nm(h,n))}</b> の近くです<small>${itemText(items(h))}　約${Math.round(cand.d)}m（誤差 ±${me.acc}m）</small></p><button class="big" data-done="${esc(h.id)}">完了</button>`;
+  B.classList.add('show');
+}
+
+// ---- イベント ----
+document.addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b||b.closest('#sheet'))return;
+  if(b.dataset.m){mode=b.dataset.m;selId=null;render();if(mode==='edit')$('#panel').classList.remove('min');return}
+  if(b.dataset.d!=null){day=+b.dataset.d;selId=null;render();return}
+  if(b.dataset.s){sess=b.dataset.s;render();return}
+  if(b.dataset.done){const id=b.dataset.done;setDone(id,!isDone(id));return}
+  if(b.dataset.pan){const h=S.houses.find(x=>x.id===b.dataset.pan);selId=h.id;follow=false;map.setView([h.lat,h.lng],Math.max(map.getZoom(),18));render();return}
+  if(b.dataset.edit){openForm(b.dataset.edit);return}
+  if(b.dataset.up!=null||b.dataset.down!=null){
+    const i=+(b.dataset.up??b.dataset.down),j=b.dataset.up!=null?i-1:i+1;
+    if(j<0||j>=S.houses.length)return;[S.houses[i],S.houses[j]]=[S.houses[j],S.houses[i]];save();render();
+    const el=document.querySelector(`.row[data-id="${CSS.escape(S.houses[j].id)}"]`);el&&el.scrollIntoView({block:'nearest'});return;
+  }
+  switch(b.id){
+    case 'openSet':openSettings();break;
+    case 'gps':watchId==null?gpsStart():(follow?gpsStop():(follow=true,me&&map.panTo([me.lat,me.lng]),toast('現在地を追いかけます（もう一度押すとGPSオフ）')));break;
+    case 'fit':follow=false;fitAll();break;
+    case 'addHere':
+      if(me&&Date.now()-lastFix<15000)openForm(null,{lat:me.lat,lng:me.lng});
+      else if(navigator.geolocation){toast('現在地を取得中…');navigator.geolocation.getCurrentPosition(p=>openForm(null,{lat:p.coords.latitude,lng:p.coords.longitude}),()=>toast('現在地を取得できません。地図をタップして追加してください'),{enableHighAccuracy:true,timeout:15000})}
+      break;
+    case 'tog':$('#panel').classList.toggle('min');renderSum();setTimeout(()=>map.invalidateSize(),250);break;
+    case 'sample':loadSample();break;
+    case 'bx':$('#banner').classList.remove('show');break;
+  }
+});
+let tt=null,undoFn=null;
+function toast(msg,undo){
+  $('#toastMsg').textContent=msg;undoFn=undo||null;$('#toastBtn').style.display=undo?'block':'none';
+  $('#toast').classList.add('show');clearTimeout(tt);tt=setTimeout(()=>$('#toast').classList.remove('show'),undo?5000:3500);
+}
+$('#toastBtn').addEventListener('click',()=>{const f=undoFn;undoFn=null;$('#toast').classList.remove('show');f&&f()});
+function tick(){const n=new Date();if(dkey(n)!==dkey(now)){const wasToday=isToday();now=n;if(wasToday)day=n.getDay();render()}}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){tick();if(watchId!=null)keepAwake()}});
+setInterval(tick,60000);
+new ResizeObserver(()=>map.invalidateSize()).observe($('#mapwrap'));
+render();
+if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script>
+</body>
+</html>

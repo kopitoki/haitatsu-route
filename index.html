@@ -43,6 +43,8 @@ header h1{font-size:18px;font-weight:800;margin:0;flex:1;letter-spacing:.02em;wh
 .fab{width:48px;height:48px;border-radius:12px;background:var(--bg);color:var(--ink);box-shadow:0 1px 6px rgba(0,0,0,.25);display:grid;place-items:center;font-size:11px;font-weight:800}
 .fab svg{width:24px;height:24px}
 .fab.on{background:var(--red);color:#fff}
+.fab.pause{background:var(--bg);color:var(--red);box-shadow:0 0 0 3px var(--red)}
+#gps{grid-template-rows:auto auto;align-content:center;gap:0;width:56px}#gps svg{width:20px;height:20px}#gps small{font-size:10px;line-height:1.1;white-space:nowrap}
 #hint{position:absolute;left:10px;right:68px;top:10px;z-index:500;background:var(--ink);color:var(--bg);border-radius:10px;padding:8px 12px;font-size:14px;font-weight:600;display:none}
 #banner{position:absolute;left:10px;right:10px;bottom:10px;z-index:600;background:var(--bg);border:3px solid var(--red);border-radius:14px;padding:10px 12px;display:none;align-items:center;gap:10px;box-shadow:0 4px 16px rgba(0,0,0,.25)}
 #banner.show{display:flex}
@@ -146,7 +148,7 @@ textarea{resize:vertical;min-height:64px}
   <div id="map"></div>
   <div id="hint">地図をタップで家を追加。ピンは長押しで移動。赤い線をタップすると道を手で直せます。</div>
   <div class="fabs">
-    <button class="fab" id="gps" aria-label="GPS"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></button>
+    <button class="fab" id="gps" aria-label="現在地"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg><small id="gpsLbl">現在地</small></button>
     <button class="fab" id="fit" aria-label="ルート全体を表示"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
     <button class="fab" id="addHere" aria-label="現在地に家を追加" style="display:none">ここに<br>追加</button>
     <button class="fab wide" id="autoRoute" aria-label="道に沿わせる" style="display:none">道に<br>沿わす</button>
@@ -183,7 +185,7 @@ function fix(s){
   s=s&&typeof s==='object'?s:{};
   s.houses=Array.isArray(s.houses)?s.houses:[];
   s.houses.forEach(h=>{h.id=h.id||uid();h.items=Array.isArray(h.items)?h.items:[];h.items.forEach(i=>{i.d=Array.isArray(i.d)?i.d:[];i.n=+i.n||1;i.s=i.s==='夕'?'夕':'朝'})});
-  s.set=Object.assign({radius:15,auto:false,hide:false,tiles:'osm',center:null,profile:'bike',routeOk:false},s.set||{});
+  s.set=Object.assign({radius:15,auto:false,hide:false,tiles:'osm',center:null,profile:'bike',routeOk:false,autoFollow:true},s.set||{});
   s.done=s.done&&typeof s.done==='object'?s.done:{};
   s.paths=s.paths&&typeof s.paths==='object'?s.paths:{};
   return s;
@@ -214,7 +216,8 @@ const itemText=(list,withDays)=>list.map(i=>`${esc(i.p||'(新聞名なし)')}${i
 // ---- 地図 ----
 const map=L.map('map',{zoomControl:false,attributionControl:true});
 const c=S.set.center;
-map.setView(c?[c[0],c[1]]:[35.681,139.767],c?c[2]:16);
+const HOME=[35.6910,139.9254]; // 妙典駅
+map.setView(c&&!(c[0]===35.681&&c[1]===139.767)?[c[0],c[1]]:HOME,c?c[2]:17);
 let tile=null;
 function setTiles(){if(tile)map.removeLayer(tile);const t=TILES[S.set.tiles]||TILES.osm;tile=L.tileLayer(t.url,t.o).addTo(map)}
 setTiles();
@@ -541,6 +544,7 @@ function openSettings(){
   const s=S.set;
   $('#sheetBox').innerHTML=`<h2>設定</h2>
     <div class="opt"><span>近づいたら自動で完了<small>オフの時は「完了にする」ボタンを出すだけ</small></span><input type="checkbox" id="sAuto" ${s.auto?'checked':''}></div>
+    <div class="opt"><span>動き出したら現在地に戻る<small>地図を動かすと追従が一時停止。25m以上動くと自動で現在地に戻ります</small></span><input type="checkbox" id="sFollow" ${s.autoFollow?'checked':''}></div>
     <div class="opt"><span>「近い」と判定する距離<small>家が密集しているなら小さめに</small></span><select id="sRad">${[8,10,15,20,30].map(v=>`<option value="${v}" ${s.radius==v?'selected':''}>${v}m</option>`).join('')}</select></div>
     <div class="opt"><span>名前を隠す<small>人に画面を見られる場面用。番号だけ表示</small></span><input type="checkbox" id="sHide" ${s.hide?'checked':''}></div>
     <div class="opt"><span>地図の種類</span><select id="sTile"><option value="osm" ${s.tiles==='osm'?'selected':''}>OpenStreetMap</option><option value="gsi" ${s.tiles==='gsi'?'selected':''}>国土地理院</option></select></div>
@@ -557,6 +561,7 @@ $('#sheetBox').addEventListener('change',e=>{
   const t=e.target;
   if(t.id==='sAuto'){S.set.auto=t.checked;skipAuto.clear()}
   else if(t.id==='sRad')S.set.radius=+t.value;
+  else if(t.id==='sFollow')S.set.autoFollow=t.checked;
   else if(t.id==='sHide')S.set.hide=t.checked;
   else if(t.id==='sTile'){S.set.tiles=t.value;setTiles()}
   else return;
@@ -602,21 +607,26 @@ function drawMe(){
 }
 function gpsStart(){
   if(!navigator.geolocation){toast('このブラウザでは位置情報が使えません');return}
-  follow=true;$('#gps').classList.add('on');toast('GPSをオンにしました。画面はつけたままにしてください');
+  follow=true;pausedAt=null;gpsUi();toast('現在地を追いかけます。画面はつけたままにしてください');
   watchId=navigator.geolocation.watchPosition(p=>{
     const first=!me;me={lat:p.coords.latitude,lng:p.coords.longitude,acc:Math.round(p.coords.accuracy)};lastFix=Date.now();
-    drawMe();if(first)map.setView([me.lat,me.lng],Math.max(map.getZoom(),17));else if(follow)map.panTo([me.lat,me.lng],{animate:true});
+    if(!follow&&S.set.autoFollow&&mode==='deliver'&&pausedAt&&dist(pausedAt,me)>=Math.max(25,me.acc)){follow=true;pausedAt=null;gpsUi();toast('動き出したので現在地に戻ります');map.setView([me.lat,me.lng],Math.max(map.getZoom(),17))}
+    else if(!follow&&(!pausedAt||mode!=='deliver'))pausedAt={...me}; // 編集中は自動で戻らない
+    drawMe();if(first)map.setView([me.lat,me.lng],Math.max(map.getZoom(),18));else if(follow)map.panTo([me.lat,me.lng],{animate:true});
     checkNear();
   },err=>{
     toast(err.code===1?'位置情報が許可されていません。iPhoneの設定 → プライバシー → 位置情報サービス → Safari（またはこのアプリ）を「使用中のみ」にしてください':'現在地を取得できません');
     if(err.code===1)gpsStop();
   },{enableHighAccuracy:true,maximumAge:3000,timeout:20000});
-  keepAwake();
+  gpsUi();keepAwake();
 }
-function gpsStop(){if(watchId!=null)navigator.geolocation.clearWatch(watchId);watchId=null;me=null;meLayer.clearLayers();$('#gps').classList.remove('on');releaseAwake();checkNear()}
+function gpsStop(){if(watchId!=null)navigator.geolocation.clearWatch(watchId);watchId=null;me=null;pausedAt=null;meLayer.clearLayers();gpsUi();releaseAwake();checkNear()}
+let pausedAt=null;
+function gpsUi(){const b=$('#gps'),on=watchId!=null;b.classList.toggle('on',on&&follow);b.classList.toggle('pause',on&&!follow);$('#gpsLbl').textContent=!on?'現在地':follow?'追従中':'一時停止'}
+function pauseFollow(){if(watchId==null||!follow)return;follow=false;pausedAt=me?{...me}:null;gpsUi()}
 async function keepAwake(){try{if('wakeLock' in navigator&&!wake)wake=await navigator.wakeLock.request('screen');wake&&wake.addEventListener('release',()=>{wake=null})}catch(e){}}
 function releaseAwake(){try{wake&&wake.release()}catch(e){}wake=null}
-map.on('dragstart',()=>{if(watchId!=null)follow=false});
+map.on('dragstart',pauseFollow);
 const dist=(a,b)=>{const R=6371e3,r=Math.PI/180,dl=(b.lat-a.lat)*r,dn=(b.lng-a.lng)*r,x=Math.sin(dl/2)**2+Math.cos(a.lat*r)*Math.cos(b.lat*r)*Math.sin(dn/2)**2;return 2*R*Math.asin(Math.sqrt(x))};
 function checkNear(){
   const B=$('#banner');
@@ -642,7 +652,7 @@ document.addEventListener('click',e=>{
   if(b.dataset.d!=null){day=+b.dataset.d;selId=null;seg=null;render();return}
   if(b.dataset.s){sess=b.dataset.s;seg=null;render();return}
   if(b.dataset.done){const id=b.dataset.done;setDone(id,!isDone(id));return}
-  if(b.dataset.pan){const h=S.houses.find(x=>x.id===b.dataset.pan);selId=h.id;follow=false;map.setView([h.lat,h.lng],Math.max(map.getZoom(),18));render();return}
+  if(b.dataset.pan){const h=S.houses.find(x=>x.id===b.dataset.pan);selId=h.id;pauseFollow();map.setView([h.lat,h.lng],Math.max(map.getZoom(),18));render();return}
   if(b.dataset.edit){openForm(b.dataset.edit);return}
   if(b.dataset.seg){const[a,c]=b.dataset.seg.split('>');openSeg(a,c);return}
   if(b.dataset.up!=null||b.dataset.down!=null){
@@ -652,8 +662,12 @@ document.addEventListener('click',e=>{
   }
   switch(b.id){
     case 'openSet':openSettings();break;
-    case 'gps':watchId==null?gpsStart():(follow?gpsStop():(follow=true,me&&map.panTo([me.lat,me.lng]),toast('現在地を追いかけます（もう一度押すとGPSオフ）')));break;
-    case 'fit':follow=false;fitAll();break;
+    case 'gps':
+      if(watchId==null)gpsStart();
+      else if(!follow){follow=true;pausedAt=null;gpsUi();me&&map.setView([me.lat,me.lng],Math.max(map.getZoom(),17));toast('現在地に戻りました（追従中にもう一度押すとGPSオフ）')}
+      else{gpsStop();toast('GPSをオフにしました')}
+      break;
+    case 'fit':pauseFollow();fitAll();break;
     case 'autoRoute':if(routing){toast('作成中です。少し待ってください');break}if(S.houses.length<2){toast('家を2軒以上登録してください');break}pendingPairs='all';askRoute(neededPairs());break;
     case 'segClose':closeSeg();$('#panel').classList.remove('min');setTimeout(()=>map.invalidateSize(),260);break;
     case 'segLine':{const A=hid(seg.a),B=hid(seg.b);seg.pts=[ll(A),ll(B)];commitSeg();render();break}

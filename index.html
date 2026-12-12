@@ -185,6 +185,7 @@ function fix(s){
   s=s&&typeof s==='object'?s:{};
   s.houses=Array.isArray(s.houses)?s.houses:[];
   s.houses.forEach(h=>{h.id=h.id||uid();h.items=Array.isArray(h.items)?h.items:[];h.items.forEach(i=>{i.d=Array.isArray(i.d)?i.d:[];i.n=+i.n||1;i.s=i.s==='夕'?'夕':'朝'})});
+  s.houses.forEach(h=>{h.items=h.items.filter(i=>i.s!=='夕'||!h.items.some(j=>j!==i&&j.s==='朝'&&j.p===i.p));h.items.forEach(i=>i.s='朝')});
   s.set=Object.assign({radius:15,auto:false,hide:false,tiles:'osm',center:null,profile:'bike',routeOk:false,autoFollow:true},s.set||{});
   s.done=s.done&&typeof s.done==='object'?s.done:{};
   s.paths=s.paths&&typeof s.paths==='object'?s.paths:{};
@@ -204,7 +205,7 @@ const route=()=>S.houses.filter(h=>items(h).length);
 const doneArr=()=>{const k=dkey(now)+sess;return S.done[k]||(S.done[k]=[])};
 const isDone=id=>isToday()&&(S.done[dkey(now)+sess]||[]).includes(id);
 const nextHouse=()=>isToday()?route().find(h=>!isDone(h.id)):null;
-const hasEve=()=>S.houses.some(h=>h.items.some(i=>i.s==='夕'));
+const hasEve=()=>false; // 夕刊は扱わない
 const nm=(h,n)=>S.set.hide?`${n}番の家`:(h.name||`${n}番の家`);
 function dayLabel(d){
   const a=[...new Set(d)].sort((x,y)=>x-y),k=a.join('');
@@ -489,7 +490,6 @@ function drawItems(){
   $('#fItems').innerHTML=editing.items.map((it,k)=>`<div class="item" data-k="${k}">
     <div class="r1"><input class="paper" list="paperList" placeholder="新聞名" value="${esc(it.p)}" data-f="p" aria-label="新聞名">
     <input class="qty" type="number" inputmode="numeric" min="1" value="${it.n}" data-f="n" aria-label="部数">
-    <select data-f="s" aria-label="朝刊か夕刊"><option value="朝" ${it.s==='朝'?'selected':''}>朝刊</option><option value="夕" ${it.s==='夕'?'selected':''}>夕刊</option></select>
     <button class="sm" data-rm="${k}" aria-label="この新聞を削除">✕</button></div>
     <div class="wd">${DAYS.map((d,i)=>`<button type="button" class="${i===0?'sun':''}" data-wd="${i}" aria-pressed="${it.d.includes(i)}">${d}</button>`).join('')}</div>
     <div class="quick"><button type="button" data-q="all">毎日</button><button type="button" data-q="wk">平日</button><button type="button" data-q="ms">月〜土</button><button type="button" data-q="sun">日曜だけ</button><button type="button" data-q="none">クリア</button></div></div>`).join('');
@@ -593,7 +593,7 @@ function loadSample(){
     mk(o(1,1.4),'お試し 高橋','犬あり・静かに',[{p:'毎日',n:1,s:'朝',d:A}]),
     mk(o(1.6,.9),'お試し 田中','',[{p:'スポニチ',n:1,s:'朝',d:[0,6]}]),
     mk(o(2.1,.2),'お試し 伊藤','2階の集合ポスト 203',[{p:'読売',n:2,s:'朝',d:A}]),
-    mk(o(1.5,-.6),'お試し 渡辺','',[{p:'日経',n:1,s:'朝',d:[1,2,3,4,5,6]},{p:'日経',n:1,s:'夕',d:[1,2,3,4,5]}])
+    mk(o(1.5,-.6),'お試し 渡辺','',[{p:'日経',n:1,s:'朝',d:[1,2,3,4,5,6]}])
   ];
   save();render();fitAll();toast('お試しデータを入れました。設定の「全データ削除」で消せます');
 }

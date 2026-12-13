@@ -68,6 +68,10 @@ header h1{font-size:18px;font-weight:800;margin:0;flex:1;letter-spacing:.02em;wh
 #sum{display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid var(--line)}
 #sum .t{flex:1;font-size:14px;line-height:1.35}
 #sum b{font-size:20px;font-variant-numeric:tabular-nums}
+.bmrow{display:flex;gap:10px;margin:8px 0}
+.bm{flex:1;font-size:13px;font-weight:700;color:var(--sub)}
+.bm input{display:block;width:100%;font-size:20px;padding:8px;border:1.5px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);margin-top:3px}
+.bminfo{margin:10px 0;padding:10px;border-radius:10px;background:var(--soft);font-size:15px;line-height:1.6}
 #sum .papers{color:var(--sub);font-size:13px;display:block}
 #next{padding:8px 10px;background:light-dark(#fff3c4,#3a3000);border-bottom:3px solid #e0a800;max-height:40%;overflow-y:auto;flex:none}
 #next .wt{font-weight:900;font-size:15px;color:light-dark(#7a4b00,#ffd75e)}
@@ -552,7 +556,7 @@ function renderDays(){
 function renderSum(){
   const r=route();
   if(mode==='edit'){
-    $('#sum').innerHTML=`<div class="t"><b>${S.houses.length}</b> 軒 登録中<span class="papers">${DAYS[day]}曜${sess==='夕'?'夕刊':''}に配るのは ${r.length} 軒（白いピンは配達なし）</span></div><button class="sm" id="tog" aria-label="一覧の開閉">${$('#panel').classList.contains('min')?'▲':'▼'}</button>`;
+    $('#sum').innerHTML=`<div class="t"><b>${S.houses.length}</b> 軒 登録中<span class="papers">${DAYS[day]}曜${sess==='夕'?'夕刊':''}に配るのは ${r.length} 軒（白いピンは配達なし）</span></div>${S.houses.length>1?'<button class="sm" id="bulkMv" style="font-size:12px;line-height:1.15">まとめて<br>移す</button>':''}<button class="sm" id="tog" aria-label="一覧の開閉">${$('#panel').classList.contains('min')?'▲':'▼'}</button>`;
     return;
   }
   const cnt={};r.forEach(h=>items(h).forEach(i=>{const k=i.p||'(新聞名なし)';cnt[k]=(cnt[k]||0)+i.n}));
@@ -831,6 +835,35 @@ function openLog(){ // これまでの配達時間
     <div class="btns"><button class="btn pri" id="lgClose">閉じる</button></div>`;
   openSheet();
 }
+function openBulk(){ // ◯番〜◯番を、◯番のあとへまとめて移す（早入れなど順路帳と違う順番用）
+  const n=S.houses.length,inp=(id,lb,v,min)=>`<label class="bm">${lb}<input id="${id}" type="number" inputmode="numeric" min="${min}" max="${n}" value="${v}"></label>`;
+  $('#sheetBox').innerHTML=`<h2>まとめて移す</h2>
+    <div class="note" style="margin-top:0">順路帳と違う順番で回る所（早入れなど）を、まとめて並べ替えます。番号は今の一覧の番号です。</div>
+    <div class="bmrow">${inp('bmF','この番から','',1)}${inp('bmT','この番まで','',1)}</div>
+    <div class="bmrow">${inp('bmA','を、この番のあとへ','',0)}</div>
+    <div class="note" style="margin-top:2px">1軒だけ移すときは「この番まで」は空けたままでOK。一番最初にしたいときは「0」</div>
+    <div id="bmInfo" class="bminfo"></div>
+    <div class="btns"><button class="btn" id="bmNo">やめる</button><button class="btn pri" id="bmGo" disabled>移す</button></div>`;
+  openSheet();
+  const lb=i=>{const h=S.houses[i-1];return h?`${i}番 ${h.bld?bLabel(h.bld)+' ':''}${nm(h,i)}`:''};
+  const val=()=>{const f=parseInt($('#bmF').value),t=$('#bmT').value===''?f:parseInt($('#bmT').value),a=parseInt($('#bmA').value);
+    if(!(f>=1&&f<=n))return{msg:'「この番から」に 1〜'+n+' の番号を入れてください'};
+    if(!(t>=f&&t<=n))return{msg:'「この番まで」に '+f+'〜'+n+' の番号を入れてください'};
+    if(!(a>=0&&a<=n))return{msg:'「この番のあとへ」に 0〜'+n+' の番号を入れてください'};
+    if(a>=f-1&&a<=t)return{msg:'その場所だと順番が変わりません（移す範囲の外の番号を入れてください）'};
+    return{f,t,a}};
+  const upd=()=>{const v=val(),I=$('#bmInfo');$('#bmGo').disabled=!v.f;
+    if(!v.f){I.innerHTML=`<span style="color:var(--sub)">${esc(v.msg)}</span>`;return}
+    I.innerHTML=`<b>${esc(lb(v.f))}</b>${v.t>v.f?`<br>〜 <b>${esc(lb(v.t))}</b>`:''}<br>（${v.t-v.f+1}軒）を<br>${v.a?`<b>${esc(lb(v.a))}</b> のあと`:'<b>一番最初</b>'}${v.a<n?`、<b>${esc(lb(v.a+1))}</b> の前`:''}に移します`};
+  ['bmF','bmT','bmA'].forEach(id=>$('#'+id).addEventListener('input',upd));
+  upd();
+  $('#bmNo').onclick=closeSheet;
+  $('#bmGo').onclick=()=>{const v=val();if(!v.f)return;
+    const before=S.houses.map(h=>h.id),blk=S.houses.splice(v.f-1,v.t-v.f+1),at=v.a<v.f?v.a:v.a-blk.length;
+    S.houses.splice(at,0,...blk);seg=null;save();closeSheet();render();scheduleRoute();
+    const el=document.querySelector(`.row[data-id="${CSS.escape(blk[0].id)}"]`);el&&el.scrollIntoView({block:'start'});
+    toast(`${blk.length}軒を ${at+1}〜${at+blk.length}番に移しました`,()=>{const m=new Map(S.houses.map(h=>[h.id,h]));S.houses=before.map(id=>m.get(id)).filter(Boolean).concat(S.houses.filter(h=>!before.includes(h.id)));save();render();scheduleRoute();toast('元の順番に戻しました')})};
+}
 function openSheet(){$('#sheet').classList.add('show')}
 function closeSheet(){$('#sheet').classList.remove('show');editing=null}
 $('#sheet').addEventListener('click',e=>{if(e.target.id==='sheet')closeSheet()});
@@ -966,6 +999,7 @@ document.addEventListener('click',e=>{
   switch(b.id){
     case 'openSet':openSettings();break;
     case 'cnt':openCount();break;
+    case 'bulkMv':openBulk();break;
     case 'pfClr':pf.clear();lastNext=undefined;render();break;
     case 'startD':{const L=logT();if(!L.s){L.s=Date.now();L.by='btn'}save();render();toast(`配達開始 ${hm(L.s)}　気をつけて！`);break}
     case 'gps':

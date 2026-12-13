@@ -244,7 +244,7 @@ textarea{resize:vertical;min-height:64px}
   <ul id="list"></ul>
 </section>
 <div id="sheet" role="dialog" aria-modal="true"><div class="box" id="sheetBox"></div></div>
-<div id="dlg" role="alertdialog" aria-modal="true"><div class="box"><p id="dlgMsg"></p><div class="btns"><button class="btn" id="dlgNo">やめる</button><button class="btn danger" id="dlgOk">OK</button></div></div></div>
+<div id="dlg" role="alertdialog" aria-modal="true"><div class="box"><p id="dlgMsg"></p><div class="btns"><button class="btn" id="dlgNo">やめる</button><button class="btn pri" id="dlgAlt" style="display:none"></button><button class="btn danger" id="dlgOk">OK</button></div></div></div>
 <div id="toast" role="status"><span id="toastMsg"></span><button id="toastBtn">取り消す</button></div>
 <input type="file" id="importFile" accept="application/json,.json" hidden>
 
@@ -801,10 +801,11 @@ $('#sheetBox').addEventListener('click',async e=>{
   }
 });
 let posT=null;
-function ask(msg,ok){ // ブラウザ標準の確認ダイアログは使えない環境があるので自前で
+function ask(msg,ok,alt){ // ブラウザ標準の確認ダイアログは使えない環境があるので自前で。alt を渡すと3つ目のボタン（'alt' を返す）
   return new Promise(res=>{const d=$('#dlg');$('#dlgMsg').textContent=msg;$('#dlgOk').textContent=ok||'OK';d.classList.add('show');
-    const done=v=>{d.classList.remove('show');$('#dlgOk').onclick=$('#dlgNo').onclick=d.onclick=null;res(v)};
-    $('#dlgOk').onclick=()=>done(true);$('#dlgNo').onclick=()=>done(false);d.onclick=e=>{if(e.target===d)done(false)};setTimeout(()=>$('#dlgNo').focus(),50)});
+    const A=$('#dlgAlt');A.style.display=alt?'block':'none';A.textContent=alt||'';
+    const done=v=>{d.classList.remove('show');$('#dlgOk').onclick=$('#dlgNo').onclick=A.onclick=d.onclick=null;res(v)};
+    $('#dlgOk').onclick=()=>done(true);$('#dlgNo').onclick=()=>done(false);A.onclick=()=>done('alt');d.onclick=e=>{if(e.target===d)done(false)};setTimeout(()=>$('#dlgNo').focus(),50)});
 }
 function openCount(){ // 新聞ごとの部数（ヌキ・チラシは別の行）
   const r=route(),c={},tdy=isToday();
@@ -881,7 +882,17 @@ $('#importFile').addEventListener('change',async e=>{
   try{
     const d=JSON.parse(await f.text());
     if(!Array.isArray(d.houses))throw 0;
-    if(!await ask(`バックアップの ${d.houses.length} 軒で、今のデータを置き換えますか？`,'置き換える'))return;
+    let how=true;
+    if(S.houses.length){how=await ask(`ファイルの ${d.houses.length} 軒をどうしますか？\n\n・後ろに追加：今の ${S.houses.length} 軒はそのままで、最後に足します\n・置き換える：今の ${S.houses.length} 軒を消して入れ替えます`,'置き換える','後ろに追加');if(!how)return}
+    else if(!await ask(`ファイルの ${d.houses.length} 軒を読み込みますか？`,'読み込む'))return;
+    if(how==='alt'){ // 今のデータの後ろに追加
+      const ids=new Set(S.houses.map(h=>h.id)),used=new Set(S.houses.map(h=>h.bld).filter(Boolean)),map={};let bi=0;
+      const add=fix({houses:d.houses}).houses.filter(h=>!ids.has(h.id));
+      add.forEach(h=>{if(!h.bld)return;if(!(h.bld in map)){let nb=h.bld;if(used.has(nb)){while(used.has(bName(bi)))bi++;nb=bName(bi)}used.add(nb);map[h.bld]=nb}h.bld=map[h.bld]});
+      (d.set&&Array.isArray(d.set.custom)?d.set.custom:[]).forEach(c=>{if(c&&c.n&&/^#[0-9a-f]{6}$/i.test(c.c)&&!allPapers().includes(c.n))S.set.custom.push({n:c.n,c:c.c,o:!!c.o})});
+      Object.assign(S.paths,d.paths||{});S.houses.push(...add);prunePaths();seg=null;save();closeSheet();render();fitAll();scheduleRoute();
+      toast(!add.length?'このファイルの家は、もう全部入っています':add.length<d.houses.length?`${add.length} 軒を追加しました（${d.houses.length-add.length} 軒はもう入っていたので飛ばしました）`:`${add.length} 軒を後ろに追加しました`);return;
+    }
     const done=S.done;S=fix({houses:d.houses,paths:d.paths,set:Object.assign({},S.set,d.set||{}),done,skip:S.skip,log:Object.assign({},d.log||{},S.log)});prunePaths();seg=null;save();setTiles();closeSheet();render();fitAll();toast('読み込みました');scheduleRoute();
   }catch(err){toast('このファイルは読み込めませんでした')}
 });

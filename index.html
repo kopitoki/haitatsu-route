@@ -16,7 +16,7 @@
 <link rel="icon" href="icon-192.png">
 <link rel="stylesheet" href="lib/leaflet.css">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#fff,#111);--ink:light-dark(#111,#f2f2f2);--sub:light-dark(#666,#a8a8a8);--line:light-dark(#e3e3e3,#2c2c2c);--soft:light-dark(#f4f4f4,#1c1c1c);--red:#e4002b;--done:light-dark(#9a9a9a,#6d6d6d)}
+:root{color-scheme:light dark;--bg:light-dark(#fff,#111);--ink:light-dark(#111,#f2f2f2);--sub:light-dark(#666,#a8a8a8);--line:light-dark(#e3e3e3,#2c2c2c);--soft:light-dark(#f4f4f4,#1c1c1c);--red:#e4002b;--done:light-dark(#9a9a9a,#6d6d6d);--bld:#1565c0}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 -apple-system,BlinkMacSystemFont,"Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif;overflow:hidden;display:flex;flex-direction:column;height:100dvh}
@@ -64,6 +64,25 @@ header h1{font-size:18px;font-weight:800;margin:0;flex:1;letter-spacing:.02em;wh
 #banner small{display:block;color:var(--sub);font-size:13px}
 #panel{background:var(--bg);border-top:1px solid var(--line);display:flex;flex-direction:column;height:44dvh;transition:height .2s;padding-bottom:env(safe-area-inset-bottom)}
 #panel.min{height:auto}
+body.dl #panel{height:64dvh;flex-shrink:1;min-height:0}
+body.dl.nomap #mapwrap{flex:none;height:0;min-height:0}
+body.dl.nomap #mapwrap>*:not(#banner){visibility:hidden}
+body.dl.nomap #banner{position:fixed;bottom:calc(10px + env(safe-area-inset-bottom));z-index:1800}
+body>*{flex-shrink:0}
+body.dl.nomap #panel{flex:1 1 0;height:auto;min-height:0}
+body.dl.nomap #panel.min{flex:none}
+#mapT{font-size:12px;line-height:1.15}
+.bgrp{padding:0}.bul{list-style:none;margin:0;padding:0}
+#bview{position:fixed;inset:0;z-index:1900;background:var(--bg);display:none;flex-direction:column;padding-top:env(safe-area-inset-top)}
+#bview.show{display:flex}
+#bview .bvh{display:flex;align-items:center;gap:10px;padding:10px 12px;background:var(--bld);color:#fff}
+#bview .bvh b{font-size:19px;line-height:1.25;display:block}
+#bview .bvh small{font-size:14px;opacity:.85}
+#bview .bvh .t{flex:1;min-width:0}
+#bview .bvh button{border:2px solid #fff;color:#fff;border-radius:10px;min-height:48px;padding:0 16px;font-weight:800;font-size:16px}
+#bview ul{list-style:none;margin:0;padding:0 0 calc(80px + env(safe-area-inset-bottom));overflow-y:auto;flex:1;overscroll-behavior:contain}
+#bview .fin{padding:14px 12px;font-weight:800;color:var(--red);font-size:16px}
+.bhead .sm.bvb{background:#fff;color:var(--bld);font-weight:800}
 #panel.min #list,#panel.min #next{display:none}
 #sum{display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid var(--line)}
 #sum .t{flex:1;font-size:14px;line-height:1.35}
@@ -125,10 +144,10 @@ header h1{font-size:18px;font-weight:800;margin:0;flex:1;letter-spacing:.02em;wh
 .row.isnext .pp{font-size:25px;padding:3px 11px}
 .row.isnext [data-pan] .nm{font-size:15px;color:var(--ink)}
 .row.isnext .chk{background:var(--red);border-color:var(--red);color:#fff;min-height:58px;min-width:86px;font-size:18px}
-.bhead{position:sticky;top:0;z-index:2;background:var(--ink);color:var(--bg);padding:6px 12px;font-weight:800;font-size:16px;display:flex;align-items:center;gap:8px;min-height:40px}
+.bhead{position:sticky;top:0;z-index:2;background:var(--bld);color:#fff;padding:6px 12px;font-weight:800;font-size:16px;display:flex;align-items:center;gap:8px;min-height:40px}
 .bhead small{font-weight:600;opacity:.85;font-size:13px;flex:1}
-.bhead .sm{border-color:var(--bg);color:var(--bg);font-size:13px;min-height:34px;padding:0 8px}
-.row.inb{border-left:6px solid var(--ink);padding-left:10px}
+.bhead .sm{border-color:#fff;color:#fff;font-size:13px;min-height:34px;padding:0 8px}
+.row.inb{border-left:6px solid var(--bld);padding-left:10px}
 .pin.grp{width:auto;padding:0 9px;border-radius:9px;font-size:12px;white-space:nowrap}
 .pin.grp.next{width:auto;height:34px;margin:-2px 0;font-size:14px}
 .bchips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
@@ -247,6 +266,7 @@ textarea{resize:vertical;min-height:64px}
   <div id="next"></div>
   <ul id="list"></ul>
 </section>
+<div id="bview" role="dialog" aria-modal="true"></div>
 <div id="sheet" role="dialog" aria-modal="true"><div class="box" id="sheetBox"></div></div>
 <div id="dlg" role="alertdialog" aria-modal="true"><div class="box"><p id="dlgMsg"></p><div class="btns"><button class="btn" id="dlgNo">やめる</button><button class="btn pri" id="dlgAlt" style="display:none"></button><button class="btn danger" id="dlgOk">OK</button></div></div></div>
 <div id="toast" role="status"><span id="toastMsg"></span><button id="toastBtn">取り消す</button></div>
@@ -569,10 +589,11 @@ function renderSum(){
       :`<span style="color:var(--red);font-weight:800">${DAYS[day]}曜の予定（見るだけ）</span>　${r.length} 軒${km}`}
     ${isToday()&&r.length&&!left?'<span style="color:var(--red);font-weight:800"> 全部配り終わりました</span>':''}
     ${LG.s?`<span class="tm">${LG.e?`${hm(LG.s)} → ${hm(LG.e)}　${fmtDur(LG.e-LG.s)}`:`開始 ${hm(LG.s)}・経過 ${fmtDur(Date.now()-LG.s)}`}</span>`:''}
-    <span class="papers">${papers?'必要部数: '+papers:'この曜日の配達はありません'}</span>
+    ${papers?'':'<span class="papers">この曜日の配達はありません</span>'}
     ${pf.size?`<span class="flt">絞り込み中：${[...pf].map(esc).join('・')}<button id="pfClr">✕ 解除</button></span>`:''}</div>
     ${isToday()&&r.length&&!LG.s?'<button class="big" id="startD">配達<br>開始</button>':''}
     ${r.length?'<button class="sm" id="cnt">部数</button>':''}
+    <button class="sm" id="mapT" aria-pressed="${!S.set.mapOff}">地図<br>${S.set.mapOff?'出す':'隠す'}</button>
     <button class="sm" id="tog" aria-label="一覧の開閉">${$('#panel').classList.contains('min')?'▲':'▼'}</button>`;
 }
 function renderNext(){ // 飛ばした家の警告（次の家は一覧の一番上に来るように自動スクロール）
@@ -602,7 +623,7 @@ function renderList(){
     const inB=!!g.bld;
     if(inB){
       const a1=base.indexOf(g.hs[0])+1,a2=base.indexOf(g.hs[g.hs.length-1])+1,left=g.hs.filter(x=>!handled(x.id)).length,rng=a1!==a2?`${a1}〜${a2}番`:`${a1}番`;
-      html+=`<li class="bhead"><span>${esc(bLabel(g.bld))}</span><small>${rng}・${edit?g.hs.length+'部屋':isToday()?`残り ${left} / ${g.hs.length}`:g.hs.length+'軒'}</small>${edit?`<button class="sm" data-addroom="${esc(g.hs[g.hs.length-1].id)}">＋部屋</button>`:''}</li>`;
+      html+=`<li class="bgrp"><ul class="bul"><li class="bhead"><span>${esc(bLabel(g.bld))}</span><small>${rng}・${edit?g.hs.length+'部屋':isToday()?`残り ${left} / ${g.hs.length}`:g.hs.length+'軒'}</small>${edit?`<button class="sm" data-addroom="${esc(g.hs[g.hs.length-1].id)}">＋部屋</button>`:g.hs.length>=3?`<button class="sm bvb" data-bview="${esc(g.bld)}">一覧</button>`:''}</li>`;
     }
     g.hs.forEach((h,k)=>{const i=base.indexOf(h);
       if(edit){html+=`<li class="row ${items(h).length?'':'off'} ${inB?'inb':''}" data-id="${esc(h.id)}">
@@ -611,18 +632,32 @@ function renderList(){
       ${segBtn(h)}
       <button class="sm" data-up="${i}" aria-label="順番を上へ" ${i?'':'disabled style="opacity:.3"'}>↑</button>
       <button class="sm" data-down="${i}" aria-label="順番を下へ" ${i<S.houses.length-1?'':'disabled style="opacity:.3"'}>↓</button></li>`;return}
-      const dn=isDone(h.id),sk=isSkip(h.id);
-      html+=`<li class="row ${dn?'done':''} ${sk?'skip':''} ${nx&&nx.id===h.id?'isnext':''} ${inB?'inb':''}" data-id="${esc(h.id)}">
-      <span class="num">${dn?'✓':sk?'−':i+1}</span>
-      <button class="info" data-pan="${esc(h.id)}">${papersBig(items(h))}<span class="nm">${esc(nm(h,i+1))}</span>${h.note?`<span class="nt">${esc(h.note)}</span>`:''}</button>
-      ${!isToday()?'':sk?`<button class="chk" data-unskip="${esc(h.id)}" style="font-size:13px">配らない<br><small>戻す</small></button>`:`<button class="chk" data-done="${esc(h.id)}">${dn?'済':'完了'}</button>`}</li>`});
+      html+=dRow(h,i,nx,inB)});
+    if(inB)html+='</ul></li>';
   }
   L_.innerHTML=html;
+}
+function dRow(h,i,nx,inB,pan=true){ // 配達モードの1行
+  const dn=isDone(h.id),sk=isSkip(h.id);
+  return `<li class="row ${dn?'done':''} ${sk?'skip':''} ${nx&&nx.id===h.id?'isnext':''} ${inB?'inb':''}" data-id="${esc(h.id)}">
+      <span class="num">${dn?'✓':sk?'−':i+1}</span>
+      <button class="info" ${pan?`data-pan="${esc(h.id)}"`:''}>${papersBig(items(h))}<span class="nm">${esc(nm(h,i+1))}</span>${h.note?`<span class="nt">${esc(h.note)}</span>`:''}</button>
+      ${!isToday()?'':sk?`<button class="chk" data-unskip="${esc(h.id)}" style="font-size:13px">配らない<br><small>戻す</small></button>`:`<button class="chk" data-done="${esc(h.id)}">${dn?'済':'完了'}</button>`}</li>`;
+}
+let bvB=null; // マンションの一覧（画面いっぱい）
+function openBView(b){bvB=b;renderBView();$('#bview').classList.add('show');$('#bview ul').scrollTop=0}
+function closeBView(){bvB=null;$('#bview').classList.remove('show');const nx=nextHouse();if(nx)requestAnimationFrame(()=>scrollToRow(nx.id))}
+function renderBView(){
+  if(!bvB)return;const r=route(),hs=r.filter(pfMatch).filter(h=>h.bld===bvB),nx=nextHouse();
+  if(!hs.length){closeBView();return}
+  const left=hs.filter(x=>!handled(x.id)).length,a1=r.indexOf(hs[0])+1,a2=r.indexOf(hs[hs.length-1])+1;
+  $('#bview').innerHTML=`<div class="bvh"><div class="t"><b>${esc(bLabel(bvB))}</b><small>${a1}〜${a2}番・${isToday()?`残り ${left} / ${hs.length}`:hs.length+'軒'}</small></div><button id="bvClose">閉じる</button></div>
+    <ul>${isToday()&&!left?'<li class="fin">このマンションは全部終わりました。「閉じる」で次の家へ</li>':''}${hs.map(h=>dRow(h,r.indexOf(h),nx,true,false)).join('')}</ul>`;
 }
 let lastNext;
 function scrollToRow(id,smooth){
   const L_=$('#list'),el=L_.querySelector(`.row[data-id="${CSS.escape(id)}"]`);if(!el)return null;
-  const head=el.classList.contains('inb')?(L_.querySelector('.bhead')?.offsetHeight||0):0;
+  const head=el.classList.contains('inb')?(el.closest('.bgrp')?.querySelector('.bhead')?.offsetHeight||0):0;
   L_.scrollTo({top:Math.max(0,el.offsetTop-head),behavior:smooth?'smooth':'auto'});
   return el;
 }
@@ -632,7 +667,8 @@ function render(){
   $('#addHere').style.display=$('#autoRoute').style.display=mode==='edit'?'grid':'none';
   $('#hint').style.display=mode==='edit'&&!seg&&!place?'block':'none';
   if(!hasEve())sess='朝';
-  renderDays();renderSum();renderNext();renderList();drawMap();checkNear();
+  document.body.classList.toggle('dl',mode==='deliver');document.body.classList.toggle('nomap',!!S.set.mapOff);
+  renderDays();renderSum();renderNext();renderList();renderBView();drawMap();checkNear();
   if(mode==='deliver'){const nx=nextHouse(),id=nx?nx.id:null;if(id!==lastNext){const first=lastNext===undefined;lastNext=id;if(id)requestAnimationFrame(()=>scrollToRow(id,!first))}}
   else lastNext=undefined;
 }
@@ -984,6 +1020,7 @@ document.addEventListener('click',e=>{
   if(b.dataset.m){mode=b.dataset.m;selId=null;seg=null;endPlace();lastNext=undefined;render();if(mode==='edit')$('#panel').classList.remove('min');return}
   if(b.dataset.d!=null){day=+b.dataset.d;selId=null;seg=null;lastNext=undefined;render();return}
   if(b.dataset.s){sess=b.dataset.s;seg=null;render();return}
+  if(b.dataset.bview){openBView(b.dataset.bview);return}
   if(b.dataset.done){const id=b.dataset.done;setDone(id,!isDone(id));return}
   if(b.dataset.skip){setSkip(b.dataset.skip,true);return}
   if(b.dataset.unskip){setSkip(b.dataset.unskip,false);return}
@@ -999,6 +1036,8 @@ document.addEventListener('click',e=>{
   switch(b.id){
     case 'openSet':openSettings();break;
     case 'cnt':openCount();break;
+    case 'mapT':S.set.mapOff=!S.set.mapOff;save();render();break;
+    case 'bvClose':closeBView();break;
     case 'bulkMv':openBulk();break;
     case 'pfClr':pf.clear();lastNext=undefined;render();break;
     case 'startD':{const L=logT();if(!L.s){L.s=Date.now();L.by='btn'}save();render();toast(`配達開始 ${hm(L.s)}　気をつけて！`);break}

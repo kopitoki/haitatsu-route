@@ -81,6 +81,20 @@ body.dl.nomap #panel.min{flex:none}
 #bview .bvh .t{flex:1;min-width:0}
 #bview .bvh button{border:2px solid #fff;color:#fff;border-radius:10px;min-height:48px;padding:0 16px;font-weight:800;font-size:16px}
 #bview ul{list-style:none;margin:0;padding:0 0 calc(80px + env(safe-area-inset-bottom));overflow-y:auto;flex:1;overscroll-behavior:contain}
+#bview .bvh .lkb,#bview .bvh .two{padding:0 10px;font-size:14px;line-height:1.15}
+#bview .bvh .lkb[aria-pressed=true],.sm.lkb[aria-pressed=true]{background:var(--red);border-color:var(--red);color:#fff}
+.sm.lkb{font-size:12px;line-height:1.15}
+.row.tap{cursor:pointer;-webkit-tap-highlight-color:rgba(228,0,43,.18)}
+.row.tap:active{background:light-dark(#ffe1e6,#4a1620)}
+body.lk .row.tap:active{background:transparent}
+body.lk .row:not(.done) .chk[data-done],body.lk #banner .big{opacity:.4}
+.lkm{display:block;color:var(--red);font-size:13px!important}
+#sum .tadd{display:block;margin-top:3px}
+#todayAdd{border:1.5px dashed var(--line);border-radius:8px;padding:2px 10px;min-height:32px;font-size:13px;font-weight:700;color:var(--ink)}
+.oly{display:inline-block;background:#ff8f00;color:#111;font-size:12px;font-weight:800;border-radius:6px;padding:0 6px;margin-right:6px;vertical-align:1px}
+.onlybox{border:2px solid #ff8f00;border-radius:12px;padding:10px;margin:0 0 12px;display:flex;flex-direction:column;gap:6px}
+.onlybox small{color:var(--sub);font-size:13px}
+.onlybox button{align-self:flex-start;border:1.5px solid var(--line);border-radius:10px;min-height:40px;padding:0 12px;font-weight:700}
 #bview .fin{padding:8px 12px;font-weight:800;color:var(--red);font-size:15px}
 #bview .bvh{padding:6px 12px}#bview .bvh button{min-height:44px}
 #bview ul{padding-bottom:calc(12px + env(safe-area-inset-bottom))}
@@ -88,7 +102,7 @@ body.dl.nomap #panel.min{flex:none}
 #bview .row .info{display:flex;flex-wrap:wrap;align-items:center;gap:1px 8px;padding:0}
 #bview .pps{margin:0;gap:3px 5px}
 #bview .pp,#bview .row.isnext .pp{font-size:18px;padding:0 7px;line-height:1.3}
-#bview .row .nm{font-size:16px;line-height:1.25}
+#bview .row .nm{font-size:16px;line-height:1.25;color:var(--ink);font-weight:700}
 #bview .row .nt{font-size:12px;line-height:1.25;width:100%}
 #bview .num{width:26px;height:26px;font-size:13px}
 #bview .chk,#bview .row.isnext .chk{min-height:42px;min-width:68px;font-size:16px}
@@ -145,7 +159,7 @@ body.dl.nomap #panel.min{flex:none}
 .pp{font-size:19px;font-weight:900;line-height:1.25;padding:2px 9px;border:2px solid currentColor;border-radius:8px;white-space:nowrap}
 .pp b{font-size:.85em;margin-left:3px}
 #next .pp{font-size:24px;padding:3px 10px}
-.row [data-pan] .nm{font-size:14px;font-weight:600;color:var(--sub)}
+.row div.info .nm{font-size:14px;font-weight:600;color:var(--sub)}
 .row.done .pps{filter:grayscale(1)}
 #next .nm{font-size:19px;font-weight:800;line-height:1.25}
 #next .it{font-size:14px;color:var(--sub)}
@@ -153,7 +167,7 @@ body.dl.nomap #panel.min{flex:none}
 #list{list-style:none;margin:0;padding:0 0 34dvh;overflow-y:auto;flex:1;overscroll-behavior:contain;position:relative}
 .row.isnext{padding:12px;background:var(--soft)}
 .row.isnext .pp{font-size:25px;padding:3px 11px}
-.row.isnext [data-pan] .nm{font-size:15px;color:var(--ink)}
+.row.isnext div.info .nm{font-size:15px;color:var(--ink)}
 .row.isnext .chk{background:var(--red);border-color:var(--red);color:#fff;min-height:58px;min-width:86px;font-size:18px}
 .bhead{position:sticky;top:0;z-index:2;background:var(--bld);color:#fff;padding:6px 12px;font-weight:800;font-size:16px;display:flex;align-items:center;gap:8px;min-height:40px}
 .bhead small{font-weight:600;opacity:.85;font-size:13px;flex:1}
@@ -331,6 +345,7 @@ function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast('
   for(const k of Object.keys(S.skip))if(k.slice(0,10)<lim)delete S.skip[k];
   for(const k of Object.keys(S.log)){if(k<lim2)delete S.log[k];else if(k<lim)delete S.log[k].t}
   S.houses.forEach(h=>{if(h.stop&&h.stop.to&&h.stop.to<lim3)delete h.stop}); // 終わって1週間たった休止は消す
+  {const t0=dkey(new Date()),n0=S.houses.length;S.houses=S.houses.filter(h=>!h.only||h.only>=t0);if(S.houses.length<n0){const ids=new Set(S.houses.map(h=>h.id));for(const k of Object.keys(S.paths)){const[a,b]=k.split('>');if(!ids.has(a)||!ids.has(b))delete S.paths[k]}}} // 過ぎた「今日だけ」の家は消す
   save()}
 if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
 
@@ -343,7 +358,8 @@ const vdate=()=>kAdd(tkey(),(day-now.getDay()+7)%7); // 見ている曜日の日
 const md=k=>{const a=k.split('-');return `${+a[1]}/${+a[2]}`};
 const stopped=(h,k=vdate())=>!!(h.stop&&h.stop.from<=k&&(!h.stop.to||k<=h.stop.to));
 const stopText=s=>!s?'':s.to&&s.from===s.to?md(s.to)+' だけ':(s.from>tkey()?md(s.from)+'から ':'')+(s.to?md(s.to)+' まで':'再開未定');
-const route=()=>S.houses.filter(h=>items(h).length&&!stopped(h));
+const onlyOk=(h,k=vdate())=>!h.only||h.only===k; // 今日だけの家
+const route=()=>S.houses.filter(h=>items(h).length&&!stopped(h)&&onlyOk(h));
 const doneArr=()=>{const k=dkey(now)+sess;return S.done[k]||(S.done[k]=[])};
 const isDone=id=>isToday()&&(S.done[dkey(now)+sess]||[]).includes(id);
 const skipArr=()=>{const k=dkey(now)+sess;return S.skip[k]||(S.skip[k]=[])};
@@ -601,9 +617,11 @@ function renderSum(){
     ${isToday()&&r.length&&!left?'<span style="color:var(--red);font-weight:800"> 全部配り終わりました</span>':''}
     ${LG.s?`<span class="tm">${LG.e?`${hm(LG.s)} → ${hm(LG.e)}　${fmtDur(LG.e-LG.s)}`:`開始 ${hm(LG.s)}・経過 ${fmtDur(Date.now()-LG.s)}`}</span>`:''}
     ${papers?'':'<span class="papers">この曜日の配達はありません</span>'}
+    ${isToday()?`<span class="tadd">${S.set.lock?'<b class="lkm">🔒 完了ロック中</b>':''}<button id="todayAdd">＋ 今日だけ追加</button></span>`:''}
     ${pf.size?`<span class="flt">絞り込み中：${[...pf].map(esc).join('・')}<button id="pfClr">✕ 解除</button></span>`:''}</div>
     ${isToday()&&r.length&&!LG.s?'<button class="big" id="startD">配達<br>開始</button>':''}
     ${r.length?'<button class="sm" id="cnt">部数</button>':''}
+    ${isToday()&&r.length?lockBtn('sm'):''}
     <button class="sm" id="mapT" aria-pressed="${!S.set.mapOff}">地図<br>${S.set.mapOff?'出す':'隠す'}</button>
     <button class="sm" id="tog" aria-label="一覧の開閉">${$('#panel').classList.contains('min')?'▲':'▼'}</button>`;
 }
@@ -639,7 +657,7 @@ function renderList(){
     g.hs.forEach((h,k)=>{const i=base.indexOf(h);
       if(edit){html+=`<li class="row ${items(h).length?'':'off'} ${inB?'inb':''}" data-id="${esc(h.id)}">
       <span class="num">${i+1}</span>
-      <button class="info" data-edit="${esc(h.id)}"><span class="nm">${esc(nm(h,i+1))}</span><span class="it">${itemText(h.items,true)||'新聞が未登録'}</span>${h.note?`<span class="nt">${esc(h.note)}</span>`:''}${h.stop&&(!h.stop.to||h.stop.to>=tkey())?`<span class="nt stp">休止${h.stop.from>tkey()?'予定':'中'}：${stopText(h.stop)}</span>`:''}</button>
+      <button class="info" data-edit="${esc(h.id)}"><span class="nm">${h.only?`<span class="oly">${md(h.only)}だけ</span>`:''}${esc(nm(h,i+1))}</span><span class="it">${itemText(h.items,true)||'新聞が未登録'}</span>${h.note?`<span class="nt">${esc(h.note)}</span>`:''}${h.stop&&(!h.stop.to||h.stop.to>=tkey())?`<span class="nt stp">休止${h.stop.from>tkey()?'予定':'中'}：${stopText(h.stop)}</span>`:''}</button>
       ${segBtn(h)}
       <button class="sm" data-up="${i}" aria-label="順番を上へ" ${i?'':'disabled style="opacity:.3"'}>↑</button>
       <button class="sm" data-down="${i}" aria-label="順番を下へ" ${i<S.houses.length-1?'':'disabled style="opacity:.3"'}>↓</button></li>`;return}
@@ -648,11 +666,11 @@ function renderList(){
   }
   L_.innerHTML=html;
 }
-function dRow(h,i,nx,inB,pan=true){ // 配達モードの1行
+function dRow(h,i,nx,inB){ // 配達モードの1行（行のどこをタップしても完了）
   const dn=isDone(h.id),sk=isSkip(h.id);
-  return `<li class="row ${dn?'done':''} ${sk?'skip':''} ${nx&&nx.id===h.id?'isnext':''} ${inB?'inb':''}" data-id="${esc(h.id)}">
+  return `<li class="row ${dn?'done':''} ${sk?'skip':''} ${nx&&nx.id===h.id?'isnext':''} ${inB?'inb':''} ${isToday()&&!dn&&!sk?'tap':''}" data-id="${esc(h.id)}">
       <span class="num">${dn?'✓':sk?'−':i+1}</span>
-      <button class="info" ${pan?`data-pan="${esc(h.id)}"`:''}>${papersBig(items(h))}<span class="nm">${esc(nm(h,i+1))}</span>${h.note?`<span class="nt">${esc(h.note)}</span>`:''}</button>
+      <div class="info">${papersBig(items(h))}<span class="nm">${h.only?'<span class="oly">今日だけ</span>':''}${esc(nm(h,i+1))}</span>${h.note?`<span class="nt">${esc(h.note)}</span>`:''}</div>
       ${!isToday()?'':sk?`<button class="chk" data-unskip="${esc(h.id)}" style="font-size:13px">配らない<br><small>戻す</small></button>`:`<button class="chk" data-done="${esc(h.id)}">${dn?'済':'完了'}</button>`}</li>`;
 }
 let bvB=null; // マンションの一覧（画面いっぱい）
@@ -662,8 +680,8 @@ function renderBView(){
   if(!bvB)return;const r=route(),hs=r.filter(pfMatch).filter(h=>h.bld===bvB),nx=nextHouse();
   if(!hs.length){closeBView();return}
   const left=hs.filter(x=>!handled(x.id)).length,a1=r.indexOf(hs[0])+1,a2=r.indexOf(hs[hs.length-1])+1;
-  $('#bview').innerHTML=`<div class="bvh"><div class="t"><b>${esc(bLabel(bvB))}</b><small>${a1}〜${a2}番・${isToday()?`残り ${left} / ${hs.length}`:hs.length+'軒'}</small></div><button id="bvClose">閉じる</button></div>
-    <ul>${isToday()&&!left?'<li class="fin">このマンションは全部終わりました。「閉じる」で次の家へ</li>':''}${hs.map(h=>dRow(h,r.indexOf(h),nx,true,false)).join('')}</ul>`;
+  $('#bview').innerHTML=`<div class="bvh"><div class="t"><b>${esc(bLabel(bvB))}</b><small>${a1}〜${a2}番・${isToday()?`残り ${left} / ${hs.length}`:hs.length+'軒'}</small></div>${isToday()?lockBtn():''}${isToday()&&left?'<button id="bvAll" class="two">全部<br>完了</button>':''}<button id="bvClose">閉じる</button></div>
+    <ul>${isToday()&&!left?'<li class="fin">このマンションは全部終わりました。「閉じる」で次の家へ</li>':''}${hs.map(h=>dRow(h,r.indexOf(h),nx,true)).join('')}</ul>`;
 }
 let lastNext;
 function scrollToRow(id,smooth){
@@ -678,7 +696,7 @@ function render(){
   $('#addHere').style.display=$('#autoRoute').style.display=mode==='edit'?'grid':'none';
   $('#hint').style.display=mode==='edit'&&!seg&&!place?'block':'none';
   if(!hasEve())sess='朝';
-  document.body.classList.toggle('dl',mode==='deliver');document.body.classList.toggle('nomap',!!S.set.mapOff);
+  document.body.classList.toggle('dl',mode==='deliver');document.body.classList.toggle('nomap',!!S.set.mapOff);document.body.classList.toggle('lk',!!S.set.lock);
   renderDays();renderSum();renderNext();renderList();renderBView();drawMap();checkNear();
   if(mode==='deliver'){const nx=nextHouse(),id=nx?nx.id:null;if(id!==lastNext){const first=lastNext===undefined;lastNext=id;if(id)requestAnimationFrame(()=>scrollToRow(id,!first))}}
   else lastNext=undefined;
@@ -707,6 +725,21 @@ function setSkip(id,v){
   const fin=checkEnd();save();render();
   if(fin)toast(`全部配りました！ ${fmtDur(logT().e-logT().s)}`);else if(v)toast('今日は配らないにしました',()=>setSkip(id,false));
 }
+const lockBtn=(c='')=>`<button class="${c} lkb" id="lockT" aria-pressed="${!!S.set.lock}">${S.set.lock?'🔒<br>解除':'完了<br>ロック'}</button>`;
+function lockMsg(){toast('🔒 完了ロック中です。「解除」を押すと完了できます')}
+function tapRow(id){ // 行タップで完了（済・配らないの行は何もしない）
+  if(!isToday()||handled(id))return;if(S.set.lock){lockMsg();return}setDone(id,true)}
+function bulkDone(ids){ // マンションの残りをまとめて完了
+  if(!isToday()||!ids.length)return;if(S.set.lock){lockMsg();return}
+  const a=doneArr(),L=logT(),t=Date.now();if(!L.s){L.s=t;L.by='auto'}L.t=L.t||{};
+  ids.forEach(id=>{if(!a.includes(id))a.push(id);L.t[id]=t});
+  const fin=checkEnd();save();selId=null;render();
+  const undo=()=>{const a=doneArr();ids.forEach(id=>{const i=a.indexOf(id);if(i>=0)a.splice(i,1);skipAuto.add(id)});checkEnd();save();render()};
+  toast(fin?`全部配りました！ ${fmtDur(logT().e-logT().s)}`:`${ids.length}部屋をまとめて完了にしました`,undo)}
+function openTodayAdd(){ // 今日だけ配る家（明日には自動で消える）
+  const nx=nextHouse(),pos=nx?S.houses.indexOf(nx)+1:S.houses.length+1;
+  const c=me?{lat:me.lat,lng:me.lng}:nx?{lat:nx.lat,lng:nx.lng}:map.getCenter();
+  openForm(null,{lat:c.lat,lng:c.lng},{pos,only:tkey()})}
 function checkEnd(){ // 全部済んだら終了時刻を記録。戻したら消す
   const r=route(),L=logT();if(!r.length)return false;
   const left=r.filter(h=>!handled(h.id)).length;
@@ -732,10 +765,11 @@ function posInfo(){
 function openForm(id,latlng,opt={}){
   const h=id?S.houses.find(x=>x.id===id):null;
   const pos=h?S.houses.indexOf(h)+1:opt.pos||bestPos(latlng.lat,latlng.lng);
-  editing=h?{id:h.id,lat:h.lat,lng:h.lng,items:h.items.map(i=>({...i,d:[...i.d]})),stop:h.stop?{...h.stop}:null}
-    :{id:null,lat:latlng.lat,lng:latlng.lng,items:[],stop:null};
+  editing=h?{id:h.id,lat:h.lat,lng:h.lng,items:h.items.map(i=>({...i,d:[...i.d]})),stop:h.stop?{...h.stop}:null,only:h.only||null}
+    :{id:null,lat:latlng.lat,lng:latlng.lng,items:[],stop:null,only:opt.only||null};
   const max=S.houses.length+(h?0:1),blds=[...new Set(S.houses.map(x=>x.bld).filter(Boolean))];
-  $('#sheetBox').innerHTML=`<h2>${h?'家の情報を編集':opt.bld?esc(bLabel(opt.bld))+' に部屋を追加':'家を追加'}</h2>
+  $('#sheetBox').innerHTML=`<h2>${h?'家の情報を編集':opt.only?'今日だけ配る家を追加':opt.bld?esc(bLabel(opt.bld))+' に部屋を追加':'家を追加'}</h2>
+    <div id="fOnly"></div>
     <label class="f">名前・表札（マンションは部屋番号も）<input id="fName" value="${esc(h?h.name:'')}" placeholder="例：山田　/　305 山田" autocomplete="off"></label>
     <div class="f" style="margin-bottom:12px;font-size:14px;font-weight:700">マンション・アパート（一軒家なら「なし」）
       <input type="hidden" id="fBld" value="${esc(h?h.bld||'':opt.bld||'')}"><div class="bchips" id="bChips"></div></div>
@@ -748,8 +782,9 @@ function openForm(id,latlng,opt={}){
     <h3 style="font-size:13px;color:var(--sub)">タップして新聞を追加</h3>
     <div class="pal" id="pal"></div><div id="newp"></div>
     <div class="btns">${h?'<button class="btn danger" id="fDel">削除</button>':''}<button class="btn" id="fCancel">やめる</button><button class="btn pri" id="fSave">保存</button></div>`;
-  drawItems();drawBld();drawStop();drawPal();posInfo();openSheet();
+  drawItems();drawBld();drawStop();drawPal();posInfo();drawOnly();openSheet();
 }
+function drawOnly(){$('#fOnly').innerHTML=editing.only?`<div class="onlybox"><b>${md(editing.only)}（今日）だけ配る家</b><small>次の日には自動で消えます。場所は今いる所（地図が出ていなければ次の家の所）、順番は次の家の前です。マンションの部屋なら下で建物を選んでください。</small><button type="button" id="fOnlyOff">いつも配る家にする</button></div>`:''}
 let npC=CCOL[0];
 function drawPal(){$('#pal').innerHTML=allPapers().map(p=>`<button type="button" class="pp" data-addp="${esc(p)}" style="${paperStyle(p)}">${esc(p)}</button>`).join('')+'<button type="button" class="pp padd" id="pNew">＋ その他</button>'}
 function drawNewP(open){
@@ -832,6 +867,7 @@ $('#sheetBox').addEventListener('click',async e=>{
   if(b.dataset.rm!=null){editing.items.splice(+b.dataset.rm,1);drawItems();return}
   switch(b.id){
     case 'fCancel':closeSheet();break;
+    case 'fOnlyOff':editing.only=null;drawOnly();break;
     case 'fDel':{const h=S.houses.find(x=>x.id===editing.id);if(await ask(`「${h.name||'この家'}」を削除しますか？`,'削除する')){S.houses=S.houses.filter(x=>x.id!==editing.id);prunePaths();seg=null;save();closeSheet();render();scheduleRoute();toast('削除しました')}break}
     case 'fSave':{
       const name=$('#fName').value.trim(),note=$('#fNote').value.trim(),bld=$('#fBld').value.trim();
@@ -841,6 +877,7 @@ $('#sheetBox').addEventListener('click',async e=>{
       else h={id:uid(),lat:editing.lat,lng:editing.lng,name,note,items:its};
       if(bld){h.bld=bld;const o=S.houses.find(x=>x.bld===bld);if(o){h.lat=o.lat;h.lng=o.lng}}else delete h.bld; // 同じ建物は同じ場所
       if(editing.stop)h.stop={from:editing.stop.from,to:editing.stop.to||''};
+      if(editing.only)h.only=editing.only;else delete h.only;
       const pos=Math.min(Math.max(1,parseInt($('#fPos').value)||S.houses.length+1),S.houses.length+1);
       S.houses.splice(pos-1,0,h);
       save();closeSheet();render();scheduleRoute();toast('保存しました');break;
@@ -1029,13 +1066,15 @@ function checkNear(){
 
 // ---- イベント ----
 document.addEventListener('click',e=>{
-  const b=e.target.closest('button');if(!b||b.closest('#sheet'))return;
+  const b=e.target.closest('button');
+  if(!b){const row=e.target.closest('.row.tap[data-id]');if(row&&mode==='deliver'&&!row.closest('#sheet'))tapRow(row.dataset.id);return}
+  if(b.closest('#sheet'))return;
   if(b.dataset.m){mode=b.dataset.m;selId=null;seg=null;endPlace();lastNext=undefined;render();if(mode==='edit')$('#panel').classList.remove('min');return}
   if(b.dataset.d!=null){day=+b.dataset.d;selId=null;seg=null;lastNext=undefined;render();return}
   if(b.dataset.s){sess=b.dataset.s;seg=null;render();return}
   if(b.dataset.bview){openBView(b.dataset.bview);return}
-  if(b.dataset.done){const id=b.dataset.done;setDone(id,!isDone(id));return}
-  if(b.dataset.skip){setSkip(b.dataset.skip,true);return}
+  if(b.dataset.done){const id=b.dataset.done;if(S.set.lock&&!isDone(id)){lockMsg();return}setDone(id,!isDone(id));return}
+  if(b.dataset.skip){if(S.set.lock){lockMsg();return}setSkip(b.dataset.skip,true);return}
   if(b.dataset.unskip){setSkip(b.dataset.unskip,false);return}
   if(b.dataset.pan){const h=S.houses.find(x=>x.id===b.dataset.pan);selId=h.id;pauseFollow();map.setView([h.lat,h.lng],Math.max(map.getZoom(),18));render();return}
   if(b.dataset.edit){openForm(b.dataset.edit);return}
@@ -1050,6 +1089,9 @@ document.addEventListener('click',e=>{
     case 'openSet':openSettings();break;
     case 'cnt':openCount();break;
     case 'mapT':S.set.mapOff=!S.set.mapOff;save();render();break;
+    case 'lockT':S.set.lock=!S.set.lock;save();render();toast(S.set.lock?'🔒 完了ロックしました。行や完了を触っても完了になりません':'ロックを外しました。完了できます');break;
+    case 'bvAll':{const hs=route().filter(pfMatch).filter(h=>h.bld===bvB&&!handled(h.id));bulkDone(hs.map(h=>h.id));break}
+    case 'todayAdd':openTodayAdd();break;
     case 'bvClose':closeBView();break;
     case 'bulkMv':openBulk();break;
     case 'pfClr':pf.clear();lastNext=undefined;render();break;

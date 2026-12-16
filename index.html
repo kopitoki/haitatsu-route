@@ -89,8 +89,14 @@ body.dl.nomap #panel.min{flex:none}
 .row.tap:active{background:light-dark(#ffe1e6,#4a1620)}
 body.lk .row.tap:active{background:transparent}
 body.lk .row:not(.done) .chk[data-done],body.lk #banner .big{opacity:.4}
-.lkm{display:block;color:var(--red);font-size:13px!important}
-#sum .tadd{display:block;margin-top:3px}
+.lkm{color:var(--red);font-size:13px!important}
+#sum{flex-wrap:wrap}
+#sum .s2{flex-basis:100%;display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;margin-top:-2px}
+#sum .s2:not(:has(*)){display:none}
+#sum .s2 .tm{display:inline-flex;align-items:center}#sum .s2 .tm.xn{color:var(--sub)}
+#sum .s2 .prc,#sum .s2 .flt{margin:0}
+#todayAdd{margin-left:auto;white-space:nowrap}
+#toastBtn{white-space:nowrap}
 .tmb{border:1.5px solid var(--line);border-radius:8px;padding:0 9px;min-height:30px;font-size:12px;font-weight:800;margin-left:6px;color:var(--ink)}
 #dQuit{color:var(--sub)}
 .fin1{margin-left:6px;font-size:12px;font-weight:800;color:var(--bg);background:var(--done);border-radius:6px;padding:1px 6px}
@@ -100,6 +106,14 @@ body.lk .row:not(.done) .chk[data-done],body.lk #banner .big{opacity:.4}
 .ledr{display:flex;gap:10px}.ledr label{flex:1}
 .ledur{display:flex;align-items:center;gap:6px;margin-top:4px}.ledur input{width:76px;padding:10px;border:1.5px solid var(--line);border-radius:10px;background:var(--bg);font-size:18px;text-align:center}
 #banner[data-id]{cursor:pointer}
+.strow{display:flex;gap:6px;align-items:center;margin-top:4px}.strow input{flex:1;margin-top:0!important}
+.lkx{border:1.5px solid var(--line);border-radius:7px;padding:0 8px;min-height:28px;font-size:12px;font-weight:800;margin-top:3px;color:var(--ink)}
+.sp td.bar{width:38%}.sp td.bar i{display:block;height:12px;border-radius:6px;background:var(--bld)}
+.wtw{overflow-x:auto}.wtab{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.wtab th,.wtab td{padding:5px 2px;text-align:center;border-bottom:1px solid var(--line);font-size:15px;font-weight:800}
+.wtab th{font-size:13px;color:var(--sub)}.wtab .td{background:var(--soft);color:var(--red)}
+.wtab td.wp{text-align:left;font-size:13px;white-space:nowrap}.wtab td.wp .pp{font-size:13px;padding:0 6px;border-width:1.5px}
+.wtab tr.tot td{border-top:2px solid var(--ink)}.wtab tr.hs td{font-size:13px;color:var(--sub);font-weight:700}.wtab .z{color:var(--line)}
 #todayAdd{border:1.5px dashed var(--line);border-radius:8px;padding:2px 10px;min-height:32px;font-size:13px;font-weight:700;color:var(--ink)}
 .oly{display:inline-block;background:#ff8f00;color:#111;font-size:12px;font-weight:800;border-radius:6px;padding:0 6px;margin-right:6px;vertical-align:1px}
 .onlybox{border:2px solid #ff8f00;border-radius:12px;padding:10px;margin:0 0 12px;display:flex;flex-direction:column;gap:6px}
@@ -357,6 +371,7 @@ function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast('
   if(!S.set.practice){for(const o of [S.done,S.skip])for(const k of Object.keys(o))if(k[0]==='P')delete o[k]}else{const t1=dkey(new Date());for(const o of [S.done,S.skip])for(const k of Object.keys(o))if(k[0]==='P'&&k.slice(1,11)!==t1)delete o[k]}
   for(const k of Object.keys(S.log)){if(k<lim2)delete S.log[k];else if(k<lim)delete S.log[k].t}
   S.houses.forEach(h=>{if(h.stop&&h.stop.to&&h.stop.to<lim3)delete h.stop}); // 終わって1週間たった休止は消す
+  {const t1=dkey(new Date());S.houses.forEach(h=>{if(h.start&&h.start<t1)delete h.start})} // 始まった家の開始日は消す
   {const t0=dkey(new Date()),n0=S.houses.length;S.houses=S.houses.filter(h=>!h.only||h.only>=t0);if(S.houses.length<n0){const ids=new Set(S.houses.map(h=>h.id));for(const k of Object.keys(S.paths)){const[a,b]=k.split('>');if(!ids.has(a)||!ids.has(b))delete S.paths[k]}}} // 過ぎた「今日だけ」の家は消す
   save()}
 if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
@@ -371,7 +386,8 @@ const md=k=>{const a=k.split('-');return `${+a[1]}/${+a[2]}`};
 const stopped=(h,k=vdate())=>!!(h.stop&&h.stop.from<=k&&(!h.stop.to||k<=h.stop.to));
 const stopText=s=>!s?'':s.to&&s.from===s.to?md(s.to)+' だけ':(s.from>tkey()?md(s.from)+'から ':'')+(s.to?md(s.to)+' まで':'再開未定');
 const onlyOk=(h,k=vdate())=>!h.only||h.only===k; // 今日だけの家
-const route=()=>S.houses.filter(h=>items(h).length&&!stopped(h)&&onlyOk(h));
+const started=(h,k=vdate())=>!h.start||h.start<=k; // ◯日から配る
+const route=()=>S.houses.filter(h=>items(h).length&&!stopped(h)&&onlyOk(h)&&started(h));
 const dk=()=>(S.set.practice?'P':'')+dkey(now)+sess; // 疑似配達は別の記録（P〜）
 const doneArr=()=>{const k=dk();return S.done[k]||(S.done[k]=[])};
 const isDone=id=>isToday()&&(S.done[dk()]||[]).includes(id);
@@ -635,16 +651,18 @@ function renderSum(){
       ?`今日 ${DAYS[day]}曜${sess==='夕'?'夕刊':''}　残り <b>${left}</b> / ${r.length} 軒${km}`
       :`<span style="color:var(--red);font-weight:800">${DAYS[day]}曜の予定（見るだけ）</span>　${r.length} 軒${km}`}
     ${isToday()&&r.length&&!left?'<span style="color:var(--red);font-weight:800"> 全部配り終わりました</span>':''}
-    ${S.set.practice&&isToday()?'<span class="prc">疑似配達中（記録されません）<button id="prOff">疑似をやめる</button></span>':''}
-    ${LG.s?`<span class="tm">${LG.e?`${hm(LG.s)} → ${hm(LG.e)}　${fmtDur(LG.e-LG.s)}`:`開始 ${hm(LG.s)}・経過 ${fmtDur(Date.now()-LG.s)}`}${LG.fin?'<span class="fin1">終了</span>':`<button class="tmb" id="dEnd">終える</button><button class="tmb" id="dQuit">やめる</button>`}</span>`:''}
-    ${papers?'':'<span class="papers">この曜日の配達はありません</span>'}
-    ${isToday()?`<span class="tadd">${S.set.lock?'<b class="lkm">🔒 完了ロック中</b>':''}<button id="todayAdd">＋ 今日だけ追加</button></span>`:''}
-    ${pf.size?`<span class="flt">絞り込み中：${[...pf].map(esc).join('・')}<button id="pfClr">✕ 解除</button></span>`:''}</div>
+    ${papers?'':'<span class="papers">この曜日の配達はありません</span>'}</div>
     ${isToday()&&r.length&&!LG.s?'<button class="big" id="startD">配達<br>開始</button>':''}
     ${r.length?'<button class="sm" id="cnt">部数</button>':''}
     ${isToday()&&r.length?lockBtn('sm'):''}
     <button class="sm" id="mapT" aria-pressed="${!S.set.mapOff}">地図<br>${S.set.mapOff?'出す':'隠す'}</button>
-    <button class="sm" id="tog" aria-label="一覧の開閉">${$('#panel').classList.contains('min')?'▲':'▼'}</button>`;
+    <button class="sm" id="tog" aria-label="一覧の開閉">${$('#panel').classList.contains('min')?'▲':'▼'}</button>
+    <div class="s2">${isToday()&&LG.x&&!LG.s?'<span class="tm xn">やめた日：「配達開始」で計ります</span>':''}
+    ${S.set.practice&&isToday()?'<span class="prc">疑似配達中（記録されません）<button id="prOff">疑似をやめる</button></span>':''}
+    ${LG.s?`<span class="tm">${LG.e?`${hm(LG.s)} → ${hm(LG.e)}　${fmtDur(LG.e-LG.s)}`:`開始 ${hm(LG.s)}・経過 ${fmtDur(Date.now()-LG.s)}`}${LG.fin?'<span class="fin1">終了</span>':`<button class="tmb" id="dEnd">終える</button><button class="tmb" id="dQuit">やめる</button>`}</span>`:''}
+    ${S.set.lock&&isToday()?'<b class="lkm">🔒 完了ロック中</b>':''}
+    ${pf.size?`<span class="flt">絞り込み中：${[...pf].map(esc).join('・')}<button id="pfClr">✕ 解除</button></span>`:''}
+    ${isToday()?'<button id="todayAdd">＋ 今日だけ追加</button>':''}</div>`;
 }
 function renderNext(){ // 飛ばした家の警告（次の家は一覧の一番上に来るように自動スクロール）
   const sk=mode==='deliver'?skipped():[],r=route();
@@ -666,6 +684,9 @@ function renderList(){
     const re=isToday()?r.filter(h=>h.stop&&h.stop.to&&kAdd(h.stop.to,1)===tkey()):[];
     const lb=h=>esc((h.bld?bLabel(h.bld)+' ':'')+nm(h,S.houses.indexOf(h)+1));
     if(re.length)html+=`<li class="lnote"><span class="re">今日から再開：</span>${re.map(lb).join('、')}</li>`;
+    const ns=isToday()?r.filter(h=>h.start===tkey()):[],up=S.houses.filter(h=>h.start&&!started(h)&&h.items.some(i=>i.d.includes(day)));
+    if(ns.length)html+=`<li class="lnote"><span class="re">今日から配達：</span>${ns.map(lb).join('、')}</li>`;
+    if(up.length)html+=`<li class="lnote"><b>これから配る ${up.length}軒：</b>${up.map(h=>`${lb(h)}（${md(h.start)}から）`).join('、')}</li>`;
     if(st.length)html+=`<li class="lnote"><b>休止中 ${st.length}軒：</b>${st.map(h=>`${lb(h)}（${stopText(h.stop)}）`).join('、')}</li>`;
   }
   if(!edit&&!r.length){L_.innerHTML=html+`<li class="empty">${DAYS[day]}曜は配達する家がありません。</li>`;return}
@@ -678,7 +699,7 @@ function renderList(){
     g.hs.forEach((h,k)=>{const i=base.indexOf(h);
       if(edit){html+=`<li class="row ${items(h).length?'':'off'} ${inB?'inb':''}" data-id="${esc(h.id)}">
       <span class="num">${i+1}</span>
-      <button class="info" data-edit="${esc(h.id)}"><span class="nm">${h.only?`<span class="oly">${md(h.only)}だけ</span>`:''}${esc(nm(h,i+1))}</span><span class="it">${itemText(h.items,true)||'新聞が未登録'}</span>${h.note?`<span class="nt">${esc(h.note)}</span>`:''}${h.stop&&(!h.stop.to||h.stop.to>=tkey())?`<span class="nt stp">休止${h.stop.from>tkey()?'予定':'中'}：${stopText(h.stop)}</span>`:''}</button>
+      <button class="info" data-edit="${esc(h.id)}"><span class="nm">${h.only?`<span class="oly">${md(h.only)}だけ</span>`:''}${esc(nm(h,i+1))}</span><span class="it">${itemText(h.items,true)||'新聞が未登録'}</span>${h.note?`<span class="nt">${esc(h.note)}</span>`:''}${h.start&&h.start>=tkey()?`<span class="nt stp">${md(h.start)}から配達</span>`:''}${h.stop&&(!h.stop.to||h.stop.to>=tkey())?`<span class="nt stp">休止${h.stop.from>tkey()?'予定':'中'}：${stopText(h.stop)}</span>`:''}</button>
       ${segBtn(h)}
       <button class="sm" data-up="${i}" aria-label="順番を上へ" ${i?'':'disabled style="opacity:.3"'}>↑</button>
       <button class="sm" data-down="${i}" aria-label="順番を下へ" ${i<S.houses.length-1?'':'disabled style="opacity:.3"'}>↓</button></li>`;return}
@@ -801,6 +822,7 @@ function openForm(id,latlng,opt={}){
       <div class="posrow"><button type="button" class="sm" data-pm="-1" aria-label="順番を前へ">−</button><input id="fPos" type="number" inputmode="numeric" min="1" max="${max}" value="${pos}"><button type="button" class="sm" data-pm="1" aria-label="順番を後ろへ">＋</button></div>
       <small id="posInfo"></small></div>
     <div class="f" style="margin-bottom:12px;font-size:14px;font-weight:700">休止（入院・旅行など）<div id="fStop"></div></div>
+    <label class="f">配り始める日（新しいお客さん。もう配っているなら空のまま）<span class="strow"><input type="date" id="fStart" value="${h&&h.start?h.start:''}" min="${tkey()}"><button type="button" class="sm" id="fStartClr">空にする</button></span></label>
     <h3>配る新聞</h3><div id="fItems"></div>
     <h3 style="font-size:13px;color:var(--sub)">タップして新聞を追加</h3>
     <div class="pal" id="pal"></div><div id="newp"></div>
@@ -887,6 +909,7 @@ $('#sheetBox').addEventListener('click',async e=>{
   if(b.id==='cClose'||b.id==='lgClose'){closeSheet();return}
   if(b.id==='sLog'){openLog();return}
   if(b.dataset.lgfix){openLogEdit(b.dataset.lgfix);return}
+  if(b.dataset.lgsp){openSplit(b.dataset.lgsp);return}
   if(b.id==='leBack'){openLog();return}
   if(b.id==='leSave'){saveLogEdit();return}
   if(b.dataset.lgdel){const k=b.dataset.lgdel,old=S.log[k];if(!old)return;delete S.log[k];save();openLog();render();
@@ -896,6 +919,7 @@ $('#sheetBox').addEventListener('click',async e=>{
   switch(b.id){
     case 'fCancel':closeSheet();break;
     case 'fOnlyOff':editing.only=null;drawOnly();break;
+    case 'fStartClr':$('#fStart').value='';break;
     case 'fDel':{const h=S.houses.find(x=>x.id===editing.id);if(await ask(`「${h.name||'この家'}」を削除しますか？`,'削除する')){S.houses=S.houses.filter(x=>x.id!==editing.id);prunePaths();seg=null;save();closeSheet();render();scheduleRoute();toast('削除しました')}break}
     case 'fSave':{
       const name=$('#fName').value.trim(),note=$('#fNote').value.trim(),bld=$('#fBld').value.trim();
@@ -906,6 +930,7 @@ $('#sheetBox').addEventListener('click',async e=>{
       if(bld){h.bld=bld;const o=S.houses.find(x=>x.bld===bld);if(o){h.lat=o.lat;h.lng=o.lng}}else delete h.bld; // 同じ建物は同じ場所
       if(editing.stop)h.stop={from:editing.stop.from,to:editing.stop.to||''};
       if(editing.only)h.only=editing.only;else delete h.only;
+      {const sv=$('#fStart').value;if(sv&&sv>=tkey())h.start=sv;else delete h.start}
       const pos=Math.min(Math.max(1,parseInt($('#fPos').value)||S.houses.length+1),S.houses.length+1);
       S.houses.splice(pos-1,0,h);
       save();closeSheet();render();scheduleRoute();toast('保存しました');break;
@@ -925,6 +950,15 @@ function ask(msg,ok,alt){ // ブラウザ標準の確認ダイアログは使え
     const done=v=>{d.classList.remove('show');$('#dlgOk').onclick=$('#dlgNo').onclick=A.onclick=d.onclick=null;res(v)};
     $('#dlgOk').onclick=()=>done(true);$('#dlgNo').onclick=()=>done(false);A.onclick=()=>done('alt');d.onclick=e=>{if(e.target===d)done(false)};setTimeout(()=>$('#dlgNo').focus(),50)});
 }
+function weekTable(){ // 曜日ごとの部数（今日から1週間。休止・今日だけ・開始日も反映）
+  const t=now.getDay(),c={},hs=[0,0,0,0,0,0,0];
+  for(let d=0;d<7;d++){const k=kAdd(tkey(),(d-t+7)%7);S.houses.forEach(h=>{if(stopped(h,k)||!onlyOk(h,k)||!started(h,k))return;const its=items(h,d,'朝');if(its.length)hs[d]++;its.forEach(i=>{const p=i.p||'(新聞名なし)';(c[p]||(c[p]=[0,0,0,0,0,0,0]))[d]+=i.n})})}
+  const ord=k=>{const i=allPapers().indexOf(k);return i<0?999:i},ks=Object.keys(c).sort((x,y)=>ord(x)-ord(y));if(!ks.length)return '';
+  const th=DAYS.map((x,d)=>`<th class="${d===t?'td':''}">${x}</th>`).join(''),cell=(v,d)=>`<td class="${d===t?'td':''}">${v||'<span class="z">−</span>'}</td>`;
+  return `<h3>曜日ごとの部数（今日から1週間）</h3><div class="wtw"><table class="wtab"><tr><th></th>${th}</tr>
+    ${ks.map(k=>`<tr><td class="wp"><span class="pp" style="${paperStyle(k)}">${esc(k)}</span></td>${c[k].map(cell).join('')}</tr>`).join('')}
+    <tr class="tot"><td class="wp">合計</td>${DAYS.map((_,d)=>cell(ks.reduce((s,k)=>s+c[k][d],0),d)).join('')}</tr>
+    <tr class="hs"><td class="wp">軒数</td>${hs.map(cell).join('')}</tr></table></div>`}
 function openCount(){ // 新聞ごとの部数（ヌキ・チラシは別の行）
   const r=route(),c={},tdy=isToday();
   r.forEach(h=>items(h).forEach(i=>{const k=i.p||'(新聞名なし)',o=c[k]||(c[k]={a:0,l:0});o.a+=i.n;if(!handled(h.id))o.l+=i.n}));
@@ -934,6 +968,7 @@ function openCount(){ // 新聞ごとの部数（ヌキ・チラシは別の行�
     <table class="ctab"><tr><th>新聞（タップで絞り込み）</th><th>全体</th>${tdy?'<th>残り</th>':''}</tr>
     ${ks.map(k=>`<tr class="${pf.has(k)?'on':pf.size?'dim':''}"><td><button type="button" class="pp" data-pf="${esc(k)}" style="${paperStyle(k)}">${esc(k)}</button></td><td class="n">${c[k].a}</td>${tdy?`<td class="n l">${c[k].l}</td>`:''}</tr>`).join('')}
     <tr class="tot"><td>合計</td><td class="n">${ta}</td>${tdy?`<td class="n l">${tl}</td>`:''}</tr></table>
+    ${weekTable()}
     <div class="note">新聞をタップすると、その新聞の家だけを一覧と地図に出します（いくつでも選べます）。${tdy?'「残り」は、まだ完了にしていない家の分です。':''}</div>
     <div class="btns">${pf.size?'<button class="btn" id="cClr">絞り込みを解除</button>':''}<button class="btn pri" id="cClose">閉じる</button></div>`;
   openSheet();
@@ -943,12 +978,27 @@ function openLog(){ // これまでの配達時間
   const dow=k=>{const[y,m,d]=k.split('-').map(Number);return new Date(y,m-1,d).getDay()};
   const avg=DAYS.map((_,w)=>{const v=ks.filter(k=>S.log[k].e&&dow(k)===w).slice(0,8).map(k=>S.log[k].e-S.log[k].s);return v.length?{w,m:v.reduce((a,b)=>a+b,0)/v.length,n:v.length}:null}).filter(Boolean);
   $('#sheetBox').innerHTML=`<h2>これまでの配達時間</h2>
-    ${ks.length?`<table class="lg">${ks.slice(0,60).map(k=>{const L=S.log[k];return `<tr><td>${md(k)}（${DAYS[dow(k)]}）</td><td>${hm(L.s)} → ${L.e?hm(L.e):'<small>途中</small>'}${L.by==='auto'?'<br><small>1軒目の完了から</small>':''}</td><td class="r">${L.e?fmtDur(L.e-L.s):''}</td><td class="r">${L.n?L.n+'軒':''}</td><td class="r lgb"><button class="sm fix" data-lgfix="${k}">直す</button><button class="sm" data-lgdel="${k}">消す</button></td></tr>`}).join('')}</table><p style="color:var(--sub);font-size:13px;margin:6px 0 0">時間がおかしい日は「直す」で開始・終了・配達時間を直せます。試しに動かした日は「消す」で記録から外せます（平均にも入らなくなります）。</p>`
+    ${ks.length?`<table class="lg">${ks.slice(0,60).map(k=>{const L=S.log[k];return `<tr><td>${md(k)}（${DAYS[dow(k)]}）${Object.keys(L.t||{}).length>=2?`<br><button class="lkx" data-lgsp="${k}">内訳</button>`:''}</td><td>${hm(L.s)} → ${L.e?hm(L.e):'<small>途中</small>'}${L.by==='auto'?'<br><small>1軒目の完了から</small>':''}</td><td class="r">${L.e?fmtDur(L.e-L.s):''}</td><td class="r">${L.n?L.n+'軒':''}</td><td class="r lgb"><button class="sm fix" data-lgfix="${k}">直す</button><button class="sm" data-lgdel="${k}">消す</button></td></tr>`}).join('')}</table><p style="color:var(--sub);font-size:13px;margin:6px 0 0">時間がおかしい日は「直す」で開始・終了・配達時間を直せます。試しに動かした日は「消す」で記録から外せます（平均にも入らなくなります）。</p>`
       :'<p style="color:var(--sub)">まだ記録がありません。配達モードの「配達開始」を押すか、1軒目を完了にすると記録が始まります。</p>'}
     ${avg.length?`<h3>曜日ごとの平均（最近8回）</h3><table class="lg">${avg.map(a=>`<tr><td>${DAYS[a.w]}曜</td><td class="r">${fmtDur(a.m)}</td><td class="r"><small>${a.n}回</small></td></tr>`).join('')}</table>`:''}
     <div class="btns"><button class="btn pri" id="lgClose">閉じる</button></div>`;
   openSheet();
 }
+const areaOf=h=>{const m=(h.note||'').match(/^([^\d（(／\s]+?)(\d+)-/);return m?m[1]+m[2]+'丁目':null};
+function openSplit(k){ // どこで時間がかかっているか（1軒ごとの完了時刻から）
+  const L=S.log[k];if(!L)return;const H=new Map(S.houses.map(h=>[h.id,h])),ev=Object.entries(L.t||{}).sort((a,b)=>a[1]-b[1]);
+  const runs=[],gaps=[];let cur=null,prevT=L.s,last=null,pa='ほか';
+  for(const[id,t]of ev){const h=H.get(id),a=h?areaOf(h)||pa:'消した家';if(h)pa=a;
+    if(!cur||cur.a!==a){cur={a,n:0,st:prevT,en:t,i1:h?S.houses.indexOf(h)+1:0};runs.push(cur)}cur.n++;cur.en=t;cur.i2=h?S.houses.indexOf(h)+1:cur.i2;
+    if(last)gaps.push({a:last,b:h,id,d:t-prevT});last=h||last;prevT=t}
+  const mx=Math.max(1,...runs.map(r=>r.en-r.st)),lb=h=>h?esc(`${S.houses.indexOf(h)+1}番 ${h.bld?bLabel(h.bld)+' ':''}${nm(h,S.houses.indexOf(h)+1)}`):'（消した家）';
+  const[y,m,d]=k.split('-').map(Number),w=new Date(y,m-1,d).getDay();
+  $('#sheetBox').innerHTML=`<h2>${md(k)}（${DAYS[w]}）の内訳</h2>
+    <p style="margin:0 0 6px;font-size:13px;color:var(--sub)">完了を押した時刻から、地区（住所の丁目）ごとにかかった時間を出しています。前の地区の最後の家から数えます。</p>
+    <table class="lg sp">${runs.map(r=>`<tr><td>${esc(r.a)}<br><small>${r.n}軒${r.i1?`・${r.i1}${r.i2!==r.i1?'〜'+r.i2:''}番`:''}</small></td><td class="bar"><i style="width:${Math.max(4,Math.round((r.en-r.st)/mx*100))}%"></i></td><td class="r">${fmtDur(r.en-r.st)}</td></tr>`).join('')}</table>
+    ${gaps.length?`<h3>時間がかかった家の間（上位5つ）</h3><table class="lg">${gaps.sort((a,b)=>b.d-a.d).slice(0,5).map(g=>`<tr><td>${lb(g.a)}<br><small>→ ${lb(g.b)}</small></td><td class="r">${fmtDur(g.d)}</td></tr>`).join('')}</table>`:''}
+    <div class="btns"><button class="btn" id="leBack">戻る</button><button class="btn pri" id="lgClose">閉じる</button></div>`;
+  openSheet()}
 let leK=null;
 const tIn=ms=>{const d=new Date(ms);return `${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`};
 function openLogEdit(k){ // 配達時間を直す
@@ -1017,6 +1067,7 @@ function openSettings(){
     <h3>記録</h3>
     <div class="btns" style="margin-top:4px"><button class="btn" id="sLog">これまでの配達時間</button></div>
     <h3>バックアップ</h3>
+    <p id="bkInfo" style="margin:2px 0 0;font-size:13px;font-weight:700;color:${bkDays()==null||bkDays()>=7?'var(--red)':'var(--sub)'}">${bkText()}</p>
     <div class="btns" style="margin-top:4px"><button class="btn" id="sExport">書き出す</button><button class="btn" id="sImport">読み込む</button></div>
     <div class="note">データはこのスマホの中にだけ保存され、どこにも送信されません。そのため機種変更やSafariのデータ削除で消えてしまいます。家を増やしたらときどき「書き出す」で保存しておいてください（書き出したファイルには名前が入るので、人に送らないでください）。</div>
     <h3>自分で追加した新聞</h3>
@@ -1040,12 +1091,15 @@ $('#sheetBox').addEventListener('change',e=>{
   else return;
   save();render();
 });
+const bkDays=()=>S.set.lastExport?Math.floor((Date.now()-S.set.lastExport)/864e5):null;
+const bkText=()=>{const d=bkDays();return d==null?'まだ一度も書き出していません':`最後に書き出した日：${md(dkey(new Date(S.set.lastExport)))}（${d?d+'日前':'今日'}）`};
 async function exportData(){
   const out={app:'haitatsu-route',v:1,exported:new Date().toISOString(),houses:S.houses,paths:S.paths,set:S.set,log:S.log};
   const name=`haitatsu-backup-${dkey(new Date())}.json`;
   const file=new File([JSON.stringify(out,null,1)],name,{type:'application/json'});
-  try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:'配達ルート帳バックアップ'});return}}catch(e){if(e.name==='AbortError')return}
-  const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000);
+  const ok=()=>{S.set.lastExport=Date.now();save();if($('#sheet').classList.contains('show')&&$('#bkInfo'))$('#bkInfo').textContent=bkText()};
+  try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:'配達ルート帳バックアップ'});ok();return}}catch(e){if(e.name==='AbortError')return}
+  const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=name;document.body.appendChild(a);a.click();ok();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000);
 }
 $('#importFile').addEventListener('change',async e=>{
   const f=e.target.files[0];e.target.value='';if(!f)return;
@@ -1180,9 +1234,9 @@ document.addEventListener('click',async e=>{
   }
 });
 let tt=null,undoFn=null;
-function toast(msg,undo){
-  $('#toastMsg').textContent=msg;undoFn=undo||null;$('#toastBtn').style.display=undo?'block':'none';
-  $('#toast').classList.add('show');clearTimeout(tt);tt=setTimeout(()=>$('#toast').classList.remove('show'),undo?5000:3500);
+function toast(msg,undo,label){
+  $('#toastMsg').textContent=msg;undoFn=undo||null;$('#toastBtn').style.display=undo?'block':'none';$('#toastBtn').textContent=label||'取り消す';
+  $('#toast').classList.add('show');clearTimeout(tt);tt=setTimeout(()=>$('#toast').classList.remove('show'),label?9000:undo?5000:3500);
 }
 $('#toastBtn').addEventListener('click',()=>{const f=undoFn;undoFn=null;$('#toast').classList.remove('show');f&&f()});
 function tick(){const n=new Date();if(dkey(n)!==dkey(now)){const wasToday=isToday();now=n;if(wasToday)day=n.getDay();warned.clear();render()}
@@ -1191,6 +1245,8 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden){tick();if
 setInterval(tick,60000);
 new ResizeObserver(()=>map.invalidateSize()).observe($('#mapwrap'));
 render();
+{const d=bkDays(),t=dkey(new Date());if(S.houses.length&&(d==null||d>=7)&&S.set.bkNag!==t){S.set.bkNag=t;save(); // バックアップのお知らせ（1日1回）
+  setTimeout(()=>toast(d==null?'まだバックアップがありません。書き出しておくと、データが消えても戻せます':`最後のバックアップから${d}日たちました。書き出しておくと安心です`,exportData,'書き出す'),900)}}
 if(S._cleaned){toast(`お試しデータ ${S._cleaned} 軒を削除しました`);delete S._cleaned;save()}
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 }

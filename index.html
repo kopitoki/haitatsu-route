@@ -66,12 +66,12 @@ header h1{font-size:18px;font-weight:800;margin:0;flex:1;letter-spacing:.02em;wh
 #panel.min{height:auto}
 body.dl #panel{height:64dvh;flex-shrink:1;min-height:0}
 body.dl #panel.min{height:auto}
-body.dl.nomap #mapwrap{flex:none;height:0;min-height:0}
-body.dl.nomap #mapwrap>*:not(#banner){visibility:hidden}
-body.dl.nomap #banner{position:fixed;bottom:calc(10px + env(safe-area-inset-bottom));z-index:1800}
+body.nomap #mapwrap{flex:none;height:0;min-height:0}
+body.nomap #mapwrap>*:not(#banner){visibility:hidden}
+body.nomap #banner{position:fixed;bottom:calc(10px + env(safe-area-inset-bottom));z-index:1800}
 body>*{flex-shrink:0}
-body.dl.nomap #panel{flex:1 1 0;height:auto;min-height:0}
-body.dl.nomap #panel.min{flex:none}
+body.nomap #panel{flex:1 1 0;height:auto;min-height:0}
+body.nomap #panel.min{flex:none}
 #mapT{font-size:12px;line-height:1.15}
 .bgrp{padding:0}.bul{list-style:none;margin:0;padding:0}
 #bview{position:fixed;inset:0;z-index:1900;background:var(--bg);display:none;flex-direction:column;padding-top:env(safe-area-inset-top)}
@@ -96,7 +96,7 @@ body.lk .row:not(.done) .chk[data-done],body.lk #banner .big{opacity:.4}
 #sum .s2 .tm{display:inline-flex;align-items:center}#sum .s2 .tm.xn{color:var(--sub)}
 #sum .s2 .prc,#sum .s2 .flt{margin:0}
 #todayAdd{margin-left:auto;white-space:nowrap}
-#toastBtn{white-space:nowrap}
+#toastBtn{white-space:nowrap;flex:none;width:auto}#toastMsg{flex:1;min-width:0}
 .tmb{border:1.5px solid var(--line);border-radius:8px;padding:0 9px;min-height:30px;font-size:12px;font-weight:800;margin-left:6px;color:var(--ink)}
 #dQuit{color:var(--sub)}
 .fin1{margin-left:6px;font-size:12px;font-weight:800;color:var(--bg);background:var(--done);border-radius:6px;padding:1px 6px}
@@ -473,7 +473,7 @@ function undoMove(){const u=undoMv.pop();if(!u){toast('戻せる移動はあり�
 function drawMap(){
   layer.clearLayers();
   const r=route(),nx=nextHouse(),edit=mode==='edit';
-  const base=edit?S.houses:r,list=edit?S.houses:r.filter(pfMatch);
+  const base=edit?S.houses:r,list=edit&&!pf.size?S.houses:r.filter(pfMatch);
   for(let i=0;i<r.length-1;i++){
     const a=r[i],b=r[i+1];
     if(sameB(a,b))continue;
@@ -636,10 +636,12 @@ function renderDays(){
   $('#days').innerHTML=DAYS.map((d,i)=>`<button data-d="${i}" class="${i===t?'today':''}" aria-pressed="${i===day}" aria-label="${d}曜${i===t?'（今日）':''}">${d}</button>`).join('')+
     (hasEve()?`<div class="seg" id="sess"><button data-s="朝" aria-pressed="${sess==='朝'}">朝</button><button data-s="夕" aria-pressed="${sess==='夕'}">夕</button></div>`:'');
 }
+const mapBtn=()=>`<button class="sm" id="mapT" aria-pressed="${!mapHid()}">地図<br>${mapHid()?'出す':'隠す'}</button>`;
+const fltTag=()=>pf.size?`<span class="flt">絞り込み中：${[...pf].map(esc).join('・')}<button id="pfClr">✕ 解除</button></span>`:'';
 function renderSum(){
   const r=route();
   if(mode==='edit'){
-    $('#sum').innerHTML=`<div class="t"><b>${S.houses.length}</b> 軒 登録中<span class="papers">${DAYS[day]}曜${sess==='夕'?'夕刊':''}に配るのは ${r.length} 軒（白いピンは配達なし）</span></div>${S.houses.length>1?'<button class="sm" id="bulkMv" style="font-size:12px;line-height:1.15">まとめて<br>移す</button>':''}<button class="sm" id="tog" aria-label="一覧の開閉">${$('#panel').classList.contains('min')?'▲':'▼'}</button>`;
+    $('#sum').innerHTML=`<div class="t"><b>${S.houses.length}</b> 軒 登録中<span class="papers">${DAYS[day]}曜${sess==='夕'?'夕刊':''}に配るのは ${r.length} 軒（白いピンは配達なし）</span></div>${S.houses.length>1?'<button class="sm" id="bulkMv" style="font-size:12px;line-height:1.15">まとめて<br>移す</button>':''}${r.length?'<button class="sm" id="cnt">部数</button>':''}${S.houses.length?mapBtn():''}<button class="sm" id="tog" aria-label="一覧の開閉">${$('#panel').classList.contains('min')?'▲':'▼'}</button><div class="s2">${fltTag()}</div>`;
     return;
   }
   const cnt={};r.forEach(h=>items(h).forEach(i=>{const k=i.p||'(新聞名なし)';cnt[k]=(cnt[k]||0)+i.n}));
@@ -655,13 +657,13 @@ function renderSum(){
     ${isToday()&&r.length&&!LG.s?'<button class="big" id="startD">配達<br>開始</button>':''}
     ${r.length?'<button class="sm" id="cnt">部数</button>':''}
     ${isToday()&&r.length?lockBtn('sm'):''}
-    <button class="sm" id="mapT" aria-pressed="${!S.set.mapOff}">地図<br>${S.set.mapOff?'出す':'隠す'}</button>
+    ${mapBtn()}
     <button class="sm" id="tog" aria-label="一覧の開閉">${$('#panel').classList.contains('min')?'▲':'▼'}</button>
     <div class="s2">${isToday()&&LG.x&&!LG.s?'<span class="tm xn">やめた日：「配達開始」で計ります</span>':''}
     ${S.set.practice&&isToday()?'<span class="prc">疑似配達中（記録されません）<button id="prOff">疑似をやめる</button></span>':''}
     ${LG.s?`<span class="tm">${LG.e?`${hm(LG.s)} → ${hm(LG.e)}　${fmtDur(LG.e-LG.s)}`:`開始 ${hm(LG.s)}・経過 ${fmtDur(Date.now()-LG.s)}`}${LG.fin?'<span class="fin1">終了</span>':`<button class="tmb" id="dEnd">終える</button><button class="tmb" id="dQuit">やめる</button>`}</span>`:''}
     ${S.set.lock&&isToday()?'<b class="lkm">🔒 完了ロック中</b>':''}
-    ${pf.size?`<span class="flt">絞り込み中：${[...pf].map(esc).join('・')}<button id="pfClr">✕ 解除</button></span>`:''}
+    ${fltTag()}
     ${isToday()?'<button id="todayAdd">＋ 今日だけ追加</button>':''}</div>`;
 }
 function renderNext(){ // 飛ばした家の警告（次の家は一覧の一番上に来るように自動スクロール）
@@ -677,7 +679,7 @@ function renderList(){
     L_.innerHTML=`<li class="empty">${mode==='edit'?'地図をタップして、配達する家を追加してください。右上の「現在地に追加」で、今いる場所に赤いピンを出して追加することもできます。':'まだ家が登録されていません。上の「編集」に切り替えて、地図をタップして家を追加してください。'}</li>`;
     return;
   }
-  const edit=mode==='edit',r=route(),nx=nextHouse(),base=edit?S.houses:r,list=edit?S.houses:r.filter(pfMatch);
+  const edit=mode==='edit',r=route(),nx=nextHouse(),base=edit?S.houses:r,list=edit&&!pf.size?S.houses:r.filter(pfMatch);
   let html='';
   if(!edit){ // 休止中・今日から再開
     const st=S.houses.filter(h=>stopped(h)&&h.items.some(i=>i.d.includes(day)));
@@ -690,11 +692,12 @@ function renderList(){
     if(st.length)html+=`<li class="lnote"><b>休止中 ${st.length}軒：</b>${st.map(h=>`${lb(h)}（${stopText(h.stop)}）`).join('、')}</li>`;
   }
   if(!edit&&!r.length){L_.innerHTML=html+`<li class="empty">${DAYS[day]}曜は配達する家がありません。</li>`;return}
+  if(edit&&!list.length)html+='<li class="empty">この曜日に、絞り込んだ新聞を配る家はありません。</li>';
   for(const g of groups(list)){
     const inB=!!g.bld;
     if(inB){
       const a1=base.indexOf(g.hs[0])+1,a2=base.indexOf(g.hs[g.hs.length-1])+1,left=g.hs.filter(x=>!handled(x.id)).length,rng=a1!==a2?`${a1}〜${a2}番`:`${a1}番`;
-      html+=`<li class="bgrp"><ul class="bul"><li class="bhead"><span>${esc(bLabel(g.bld))}</span><small>${rng}・${edit?g.hs.length+'部屋':isToday()?`残り ${left} / ${g.hs.length}`:g.hs.length+'軒'}</small>${edit?`<button class="sm" data-addroom="${esc(g.hs[g.hs.length-1].id)}">＋部屋</button>`:g.hs.length>=3?`<button class="sm bvb" data-bview="${esc(g.bld)}">一覧</button>`:''}</li>`;
+      html+=`<li class="bgrp"><ul class="bul"><li class="bhead"><span>${esc(bLabel(g.bld))}</span><small>${rng}・${edit?g.hs.length+'部屋':isToday()?`残り ${left} / ${g.hs.length}`:g.hs.length+'軒'}</small>${edit?`<button class="sm" data-addroom="${esc((pf.size?S.houses.filter(x=>x.bld===g.bld).pop():g.hs[g.hs.length-1]).id)}">＋部屋</button>`:g.hs.length>=3?`<button class="sm bvb" data-bview="${esc(g.bld)}">一覧</button>`:''}</li>`;
     }
     g.hs.forEach((h,k)=>{const i=base.indexOf(h);
       if(edit){html+=`<li class="row ${items(h).length?'':'off'} ${inB?'inb':''}" data-id="${esc(h.id)}">
@@ -732,7 +735,8 @@ function scrollToRow(id,smooth){
   L_.scrollTo({top:Math.max(0,el.offsetTop-head),behavior:smooth?'smooth':'auto'});
   return el;
 }
-function mapCls(){document.body.classList.toggle('nomap',!!S.set.mapOff&&!$('#panel').classList.contains('min'))} // ▼で一覧をたたむと、地図を隠していても全面地図
+const mapHid=()=>mode==='edit'?!!S.set.mapOffE&&S.houses.length>0:!!S.set.mapOff; // 配達と編集で別々に覚える
+function mapCls(){document.body.classList.toggle('nomap',mapHid()&&!$('#panel').classList.contains('min'))} // ▼で一覧をたたむと、地図を隠していても全面地図
 function render(){
   document.querySelectorAll('#mode button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===mode));
   $('#hint').style.display=mode==='edit'?'block':'none';
@@ -1176,7 +1180,7 @@ document.addEventListener('click',async e=>{
   if(!b){const bn=e.target.closest('#banner[data-id]');if(bn&&mode==='deliver'){tapRow(bn.dataset.id);return}
     const row=e.target.closest('.row.tap[data-id]');if(row&&mode==='deliver'&&!row.closest('#sheet'))tapRow(row.dataset.id);return}
   if(b.closest('#sheet'))return;
-  if(b.dataset.m){mode=b.dataset.m;selId=null;seg=null;endPlace();lastNext=undefined;render();if(mode==='edit')$('#panel').classList.remove('min');return}
+  if(b.dataset.m){mode=b.dataset.m;selId=null;seg=null;endPlace();lastNext=undefined;if(mode==='edit')$('#panel').classList.remove('min');render();return}
   if(b.dataset.d!=null){day=+b.dataset.d;selId=null;seg=null;lastNext=undefined;render();return}
   if(b.dataset.s){sess=b.dataset.s;seg=null;render();return}
   if(b.dataset.bview){openBView(b.dataset.bview);return}
@@ -1195,7 +1199,7 @@ document.addEventListener('click',async e=>{
   switch(b.id){
     case 'openSet':openSettings();break;
     case 'cnt':openCount();break;
-    case 'mapT':S.set.mapOff=!S.set.mapOff;save();render();break;
+    case 'mapT':{const k=mode==='edit'?'mapOffE':'mapOff';S.set[k]=!S.set[k];save();render();break}
     case 'lockT':S.set.lock=!S.set.lock;save();render();toast(S.set.lock?'🔒 完了ロックしました。行や完了を触っても完了になりません':'ロックを外しました。完了できます');break;
     case 'bvAll':{const hs=route().filter(pfMatch).filter(h=>h.bld===bvB&&!handled(h.id));bulkDone(hs.map(h=>h.id));break}
     case 'todayAdd':openTodayAdd();break;
@@ -1216,7 +1220,7 @@ document.addEventListener('click',async e=>{
       break;
     case 'fit':pauseFollow();fitAll();break;
     case 'autoRoute':{if(routing){toast('作成中です。少し待ってください');break}if(S.houses.length<2){toast('家を2軒以上登録してください');break}const p=neededPairs();if(p.length)runRoute(p);else toast('すべての区間がもう道に沿っています');break}
-    case 'segClose':closeSeg();$('#panel').classList.remove('min');setTimeout(()=>map.invalidateSize(),260);break;
+    case 'segClose':closeSeg();$('#panel').classList.remove('min');renderSum();setTimeout(()=>map.invalidateSize(),260);break;
     case 'segLine':{const A=hid(seg.a),B=hid(seg.b);seg.pts=[ll(A),ll(B)];commitSeg();render();break}
     case 'segAuto':{const A=hid(seg.a),B=hid(seg.b),k=pkey(A,B),P=S.paths[k];if(P){delete P.man;if(!P.auto)delete S.paths[k]}save();
       const p=pathOf(A,B);if(p.kind==='auto'&&P.prof===S.set.profile){openSeg(seg.a,seg.b);toast('自動の道に戻しました');break}
@@ -1243,6 +1247,7 @@ function tick(){const n=new Date();if(dkey(n)!==dkey(now)){const wasToday=isToda
   else{now=n;const L=curLog();if(mode==='deliver'&&isToday()&&L&&L.s&&!L.e)renderSum()}}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){tick();if(watchId!=null)keepAwake()}});
 setInterval(tick,60000);
+new MutationObserver(mapCls).observe($('#panel'),{attributes:true,attributeFilter:['class']});
 new ResizeObserver(()=>map.invalidateSize()).observe($('#mapwrap'));
 render();
 {const d=bkDays(),t=dkey(new Date());if(S.houses.length&&(d==null||d>=7)&&S.set.bkNag!==t){S.set.bkNag=t;save(); // バックアップのお知らせ（1日1回）

@@ -292,6 +292,13 @@ textarea{resize:vertical;min-height:64px}
 #toast button{color:#ff8fa3;font-weight:800;min-height:36px}
 .leaflet-control-attribution{font-size:10px}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.flyr,#banner.flyr{background:color-mix(in srgb,var(--fc) 34%,var(--bg))}
+.row.isnext.flyr{background:color-mix(in srgb,var(--fc) 50%,var(--bg))}
+.row.done.flyr,.row.skip.flyr{background:color-mix(in srgb,var(--fc) 12%,var(--bg))}
+body:not(.lk) .row.flyr.tap:active{background:color-mix(in srgb,var(--fc) 70%,var(--bg))}
+.row.flyr div.info .nm,.row.flyr .nt,#banner.flyr small,.wrow.flyr .nm{color:var(--ink)}
+.flyr .pp[style*="transparent"]{background:var(--bg)!important}
+.row.flyr:not(.isnext):not(.done) .chk{background:var(--bg)}
 </style>
 </head>
 <body>
@@ -677,7 +684,7 @@ function renderSum(){
 }
 function renderNext(){ // 飛ばした家の警告（次の家は一覧の一番上に来るように自動スクロール）
   const sk=mode==='deliver'?skipped():[],r=route();
-  $('#next').innerHTML=sk.length?`<div class="wt">⚠ 飛ばした家があります（${sk.length}軒）</div>`+sk.map(h=>{const n=r.indexOf(h)+1;return `<div class="wrow">
+  $('#next').innerHTML=sk.length?`<div class="wt">⚠ 飛ばした家があります（${sk.length}軒）</div>`+sk.map(h=>{const n=r.indexOf(h)+1;const fc=flyC(h);return `<div class="wrow ${fc?'flyr':''}" ${fc?`style="--fc:${fc}"`:''}>
     <button class="info" data-pan="${esc(h.id)}">${papersBig(items(h))}<span class="nm">${n}番 ${h.bld?esc(bLabel(h.bld))+' ':''}${esc(nm(h,n))}</span>${flyTag(h)}</button>
     <button class="sm two" data-skip="${esc(h.id)}">今日は<br>配らない</button><button class="chk" data-done="${esc(h.id)}">完了</button></div>`}).join(''):'';
 }
@@ -732,6 +739,7 @@ function flyGuess(h){ // 住所がない家は、一番近い家と同じ地域�
   let b=null,bd=Infinity;for(const x of S.houses){if(x===h||x.id===h.id)continue;const a=flyOwn(x);if(!a)continue;const d=dist(h,x);if(d<bd){bd=d;b=a}}return b}
 const flyArea=h=>flyOwn(h)||flyGuess(h);
 const flyStyle=a=>`background:${flyColor(a)};color:#111`;
+const flyC=h=>{const on=flyOn();if(!on.length)return '';const a=flyArea(h);return on.includes(a)?flyColor(a):''}; // 行全体に付ける色
 function flyTag(h){const on=flyOn();if(!on.length)return '';const a=flyArea(h);return on.includes(a)?`<span class="fly" style="${flyStyle(a)}">${esc(a)}</span>`:''}
 function noteHtml(h){ // チラシがある地域は、住所のところの色を変える
   const n=h.note||'',on=flyOn(),a=on.length?flyArea(h):null;
@@ -743,7 +751,7 @@ function openFly(){
   r.forEach(h=>{const a=flyArea(h);if(!a)return;const o=by[a]||(by[a]={h:0,n:0,x:0});o.h++;items(h).forEach(i=>{o.n+=i.n;if(/ヌキ/.test(i.p||''))o.x+=i.n})});
   const gs=r.filter(h=>!flyOwn(h)&&flyArea(h));
   $('#sheetBox').innerHTML=`<h2>${isToday()?'今日 ':''}${md(k)}（${DAYS[day]}）の地域チラシ</h2>
-    <p style="margin:0 0 8px;font-size:14px;color:var(--sub)">チラシが違う地域をタップしてください。その地域の家は、住所のところの色が変わります。</p>
+    <p style="margin:0 0 8px;font-size:14px;color:var(--sub)">チラシが違う地域をタップしてください。その地域の家は、行全体の色が変わります。</p>
     ${flyAreas().map(a=>{const o=by[a]||{h:0,n:0,x:0},y=on.includes(a);return `<button type="button" class="flyc" data-fly="${esc(a)}" aria-pressed="${y}" style="${y?flyStyle(a):''}"><i style="background:${flyColor(a)}">${y?'✓':''}</i><b>${esc(a)}</b><span>${o.h}軒・${o.n}部${o.x?`<small>うちヌキ ${o.x}部</small>`:''}</span></button>`}).join('')}
     ${gs.length?`<div class="note">住所が入っていない家は、一番近い家と同じ地域にしています：${gs.map(h=>`${r.indexOf(h)+1}番 ${esc(nm(h,r.indexOf(h)+1))}（${esc(flyArea(h))}）`).join('、')}。違うときは、編集モードで家を開いて「地域」を選んでください。</div>`:''}
     <div class="note">この日だけの設定です。次の日には自動で消えます。前もって入れるときは、上の曜日を選んでから開いてください。</div>
@@ -751,8 +759,8 @@ function openFly(){
   openSheet()}
 function flyBtn(){const on=flyOn();return `<button id="flyB" class="${on.length?'on':''}">チラシ${on.length?on.map(a=>`<span class="fly" style="${flyStyle(a)}">${esc(a)}</span>`).join(''):''}</button>`}
 function dRow(h,i,nx,inB){ // 配達モードの1行（行のどこをタップしても完了）
-  const dn=isDone(h.id),sk=isSkip(h.id);
-  return `<li class="row ${dn?'done':''} ${sk?'skip':''} ${nx&&nx.id===h.id?'isnext':''} ${inB?'inb':''} ${isToday()&&!dn&&!sk?'tap':''}" data-id="${esc(h.id)}">
+  const dn=isDone(h.id),sk=isSkip(h.id),fc=flyC(h);
+  return `<li ${fc?`style="--fc:${fc}"`:''} class="row ${fc?'flyr':''} ${dn?'done':''} ${sk?'skip':''} ${nx&&nx.id===h.id?'isnext':''} ${inB?'inb':''} ${isToday()&&!dn&&!sk?'tap':''}" data-id="${esc(h.id)}">
       <span class="num">${dn?'✓':sk?'−':i+1}</span>
       <div class="info">${papersBig(items(h))}<span class="nm">${h.only?'<span class="oly">今日だけ</span>':''}${esc(nm(h,i+1))}</span>${noteHtml(h)}</div>
       ${!isToday()?'':sk?`<button class="chk" data-unskip="${esc(h.id)}" style="font-size:13px">配らない<br><small>戻す</small></button>`:`<button class="chk" data-done="${esc(h.id)}">${dn?'済':'完了'}</button>`}</li>`;
@@ -1200,7 +1208,7 @@ function releaseAwake(){try{wake&&wake.release()}catch(e){}wake=null}
 map.on('dragstart',pauseFollow);
 const dist=(a,b)=>{const R=6371e3,r=Math.PI/180,dl=(b.lat-a.lat)*r,dn=(b.lng-a.lng)*r,x=Math.sin(dl/2)**2+Math.cos(a.lat*r)*Math.cos(b.lat*r)*Math.sin(dn/2)**2;return 2*R*Math.asin(Math.sqrt(x))};
 function checkNear(){
-  const B=$('#banner');delete B.dataset.id;
+  const B=$('#banner');delete B.dataset.id;B.classList.remove('flyr');
   if(!me||mode!=='deliver'||!isToday()){B.classList.remove('show');return}
   const r=route(),cand=r.filter(h=>!handled(h.id)).map(h=>({h,d:dist(me,h)})).sort((a,b)=>a.d-b.d)[0];
   const rad=S.set.radius;
@@ -1212,7 +1220,7 @@ function checkNear(){
   }
   const h=cand.h,n=r.indexOf(h)+1;
   if(S.set.auto&&!h.bld&&me.acc<=Math.max(rad*2,20)&&!skipAuto.has(h.id)){B.classList.remove('show');setDone(h.id,true);return}
-  B.dataset.id=h.id;
+  B.dataset.id=h.id;{const fc=flyC(h);B.classList.toggle('flyr',!!fc);B.style.setProperty('--fc',fc||'transparent')}
   B.innerHTML=`<p>${papersBig(items(h))}<b>${n}番 ${h.bld?esc(bLabel(h.bld))+' ':''}${esc(nm(h,n))}</b> の近くです${flyTag(h)}<small>約${Math.round(cand.d)}m（誤差 ±${me.acc}m）</small></p><button class="big" data-done="${esc(h.id)}">完了</button>`;
   B.classList.add('show');
 }

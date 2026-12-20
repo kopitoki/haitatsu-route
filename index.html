@@ -95,7 +95,15 @@ body.lk .row:not(.done) .chk[data-done],body.lk #banner .big{opacity:.4}
 #sum .s2:not(:has(*)){display:none}
 #sum .s2 .tm{display:inline-flex;align-items:center}#sum .s2 .tm.xn{color:var(--sub)}
 #sum .s2 .prc,#sum .s2 .flt{margin:0}
-#todayAdd{margin-left:auto;white-space:nowrap}
+#todayAdd{white-space:nowrap}
+#sum .s2r{margin-left:auto;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:4px 8px}#sum .s2r:empty{display:none}
+#flyB{border:1.5px solid var(--line);border-radius:8px;padding:2px 10px;min-height:32px;font-size:13px;font-weight:700;color:var(--ink);display:flex;flex-wrap:wrap;align-items:center;gap:3px 5px}
+.fly{display:inline-block;border-radius:5px;padding:0 5px;font-weight:800}
+#flyB .fly{font-size:12px}
+.flyc{display:flex;align-items:center;gap:10px;width:100%;min-height:54px;margin:0 0 8px;padding:6px 12px;border:1.5px solid var(--line);border-radius:12px;text-align:left;font-size:17px}
+.flyc i{flex:none;width:26px;height:26px;border-radius:7px;display:grid;place-items:center;color:#111;font-style:normal;font-weight:900}
+.flyc[aria-pressed=true] i{background:#fff!important}
+.flyc b{flex:1}.flyc span{font-size:14px;font-weight:700;text-align:right}.flyc small{display:block;font-size:12px;font-weight:600;opacity:.75}
 #toastBtn{white-space:nowrap;flex:none;width:auto}#toastMsg{flex:1;min-width:0}
 .tmb{border:1.5px solid var(--line);border-radius:8px;padding:0 9px;min-height:30px;font-size:12px;font-weight:800;margin-left:6px;color:var(--ink)}
 #dQuit{color:var(--sub)}
@@ -372,6 +380,7 @@ function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast('
   for(const k of Object.keys(S.log)){if(k<lim2)delete S.log[k];else if(k<lim)delete S.log[k].t}
   S.houses.forEach(h=>{if(h.stop&&h.stop.to&&h.stop.to<lim3)delete h.stop}); // 終わって1週間たった休止は消す
   {const t1=dkey(new Date());S.houses.forEach(h=>{if(h.start&&h.start<t1)delete h.start})} // 始まった家の開始日は消す
+  if(S.set.fly)for(const k of Object.keys(S.set.fly))if(k<dkey(new Date()))delete S.set.fly[k]; // 過ぎた日の地域チラシ
   {const t0=dkey(new Date()),n0=S.houses.length;S.houses=S.houses.filter(h=>!h.only||h.only>=t0);if(S.houses.length<n0){const ids=new Set(S.houses.map(h=>h.id));for(const k of Object.keys(S.paths)){const[a,b]=k.split('>');if(!ids.has(a)||!ids.has(b))delete S.paths[k]}}} // 過ぎた「今日だけ」の家は消す
   save()}
 if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
@@ -662,14 +671,14 @@ function renderSum(){
     <div class="s2">${isToday()&&LG.x&&!LG.s?'<span class="tm xn">やめた日：「配達開始」で計ります</span>':''}
     ${S.set.practice&&isToday()?'<span class="prc">疑似配達中（記録されません）<button id="prOff">疑似をやめる</button></span>':''}
     ${LG.s?`<span class="tm">${LG.e?`${hm(LG.s)} → ${hm(LG.e)}　${fmtDur(LG.e-LG.s)}`:`開始 ${hm(LG.s)}・経過 ${fmtDur(Date.now()-LG.s)}`}${LG.fin?'<span class="fin1">終了</span>':`<button class="tmb" id="dEnd">終える</button><button class="tmb" id="dQuit">やめる</button>`}</span>`:''}
-    ${S.set.lock&&isToday()?'<b class="lkm">🔒 完了ロック中</b>':''}
+    ${S.set.lock&&isToday()?'<b class="lkm">🔒 ロック中</b>':''}
     ${fltTag()}
-    ${isToday()?'<button id="todayAdd">＋ 今日だけ追加</button>':''}</div>`;
+    <span class="s2r">${r.length?flyBtn():''}${isToday()?'<button id="todayAdd">＋ 今日だけ追加</button>':''}</span></div>`;
 }
 function renderNext(){ // 飛ばした家の警告（次の家は一覧の一番上に来るように自動スクロール）
   const sk=mode==='deliver'?skipped():[],r=route();
   $('#next').innerHTML=sk.length?`<div class="wt">⚠ 飛ばした家があります（${sk.length}軒）</div>`+sk.map(h=>{const n=r.indexOf(h)+1;return `<div class="wrow">
-    <button class="info" data-pan="${esc(h.id)}">${papersBig(items(h))}<span class="nm">${n}番 ${h.bld?esc(bLabel(h.bld))+' ':''}${esc(nm(h,n))}</span></button>
+    <button class="info" data-pan="${esc(h.id)}">${papersBig(items(h))}<span class="nm">${n}番 ${h.bld?esc(bLabel(h.bld))+' ':''}${esc(nm(h,n))}</span>${flyTag(h)}</button>
     <button class="sm two" data-skip="${esc(h.id)}">今日は<br>配らない</button><button class="chk" data-done="${esc(h.id)}">完了</button></div>`}).join(''):'';
 }
 function segBtn(h){const r=route(),i=r.indexOf(h);if(i<0||i>=r.length-1||sameB(h,r[i+1]))return '<span class="sm" style="border:0"></span>';const k=pathOf(h,r[i+1]).kind;return `<button class="sm" data-seg="${esc(h.id)}>${esc(r[i+1].id)}" aria-label="次の家までの道を直す" style="font-size:12px;line-height:1.1;${k==='line'?'':'border-color:var(--red)'}">道<br>${k==='man'?'手':k==='auto'?'自動':'直線'}</button>`}
@@ -711,11 +720,41 @@ function renderList(){
   }
   L_.innerHTML=html;
 }
+// ---- 地域チラシ（その日だけ、決まった地域に入るチラシ） ----
+const FLYA=['富浜','末広1丁目','末広2丁目','行徳駅前'],FLYC=['#ffe14d','#7ee0a8','#ffb0d8','#a9c8ff','#ffc48a','#d5b8ff'];
+const flyAreas=()=>[...new Set([...FLYA,...S.houses.map(flyOwn).filter(Boolean)])];
+const flyColor=a=>{const i=FLYA.indexOf(a);return FLYC[(i>=0?i:Math.max(0,flyAreas().indexOf(a)))%FLYC.length]};
+const flyOn=(k=vdate())=>(S.set.fly||{})[k]||[];
+function flyAddr(h){ // メモの先頭の住所から。末広だけ丁目で分ける
+  const m=(h.note||'').normalize('NFKC').replace(/(\d)\s*[−ー‐‑–—―]\s*(?=\d)/g,'$1-').match(/^\s*(?:千葉県)?(?:市川市)?([^\d(\/\s]+?)\s*(\d+)(?:-|丁目)/);return m?(m[1]==='末広'?m[1]+m[2]+'丁目':m[1]):null}
+const flyOwn=h=>h.fa||flyAddr(h);
+function flyGuess(h){ // 住所がない家は、一番近い家と同じ地域とみなす
+  let b=null,bd=Infinity;for(const x of S.houses){if(x===h||x.id===h.id)continue;const a=flyOwn(x);if(!a)continue;const d=dist(h,x);if(d<bd){bd=d;b=a}}return b}
+const flyArea=h=>flyOwn(h)||flyGuess(h);
+const flyStyle=a=>`background:${flyColor(a)};color:#111`;
+function flyTag(h){const on=flyOn();if(!on.length)return '';const a=flyArea(h);return on.includes(a)?`<span class="fly" style="${flyStyle(a)}">${esc(a)}</span>`:''}
+function noteHtml(h){ // チラシがある地域は、住所のところの色を変える
+  const n=h.note||'',on=flyOn(),a=on.length?flyArea(h):null;
+  if(!a||!on.includes(a))return n?`<span class="nt">${esc(n)}</span>`:'';
+  const ad=flyAddr(h)?(n.match(/^\s*[^\d０-９]+[\d０-９]+(?:(?:[-－ー−‐‑–—―]|丁目|番地?)[\d０-９]+)*号?/)||[''])[0]:'',rest=ad?n.slice(ad.length):n;
+  return `<span class="nt"><span class="fly" style="${flyStyle(a)}">${esc(ad||a)}</span>${esc(rest)}</span>`}
+function openFly(){
+  const k=vdate(),on=flyOn(k),r=route(),by={};
+  r.forEach(h=>{const a=flyArea(h);if(!a)return;const o=by[a]||(by[a]={h:0,n:0,x:0});o.h++;items(h).forEach(i=>{o.n+=i.n;if(/ヌキ/.test(i.p||''))o.x+=i.n})});
+  const gs=r.filter(h=>!flyOwn(h)&&flyArea(h));
+  $('#sheetBox').innerHTML=`<h2>${isToday()?'今日 ':''}${md(k)}（${DAYS[day]}）の地域チラシ</h2>
+    <p style="margin:0 0 8px;font-size:14px;color:var(--sub)">チラシが違う地域をタップしてください。その地域の家は、住所のところの色が変わります。</p>
+    ${flyAreas().map(a=>{const o=by[a]||{h:0,n:0,x:0},y=on.includes(a);return `<button type="button" class="flyc" data-fly="${esc(a)}" aria-pressed="${y}" style="${y?flyStyle(a):''}"><i style="background:${flyColor(a)}">${y?'✓':''}</i><b>${esc(a)}</b><span>${o.h}軒・${o.n}部${o.x?`<small>うちヌキ ${o.x}部</small>`:''}</span></button>`}).join('')}
+    ${gs.length?`<div class="note">住所が入っていない家は、一番近い家と同じ地域にしています：${gs.map(h=>`${r.indexOf(h)+1}番 ${esc(nm(h,r.indexOf(h)+1))}（${esc(flyArea(h))}）`).join('、')}。違うときは、編集モードで家を開いて「地域」を選んでください。</div>`:''}
+    <div class="note">この日だけの設定です。次の日には自動で消えます。前もって入れるときは、上の曜日を選んでから開いてください。</div>
+    <div class="btns"><button class="btn pri" id="cClose">閉じる</button></div>`;
+  openSheet()}
+function flyBtn(){const on=flyOn();return `<button id="flyB" class="${on.length?'on':''}">チラシ${on.length?on.map(a=>`<span class="fly" style="${flyStyle(a)}">${esc(a)}</span>`).join(''):''}</button>`}
 function dRow(h,i,nx,inB){ // 配達モードの1行（行のどこをタップしても完了）
   const dn=isDone(h.id),sk=isSkip(h.id);
   return `<li class="row ${dn?'done':''} ${sk?'skip':''} ${nx&&nx.id===h.id?'isnext':''} ${inB?'inb':''} ${isToday()&&!dn&&!sk?'tap':''}" data-id="${esc(h.id)}">
       <span class="num">${dn?'✓':sk?'−':i+1}</span>
-      <div class="info">${papersBig(items(h))}<span class="nm">${h.only?'<span class="oly">今日だけ</span>':''}${esc(nm(h,i+1))}</span>${h.note?`<span class="nt">${esc(h.note)}</span>`:''}</div>
+      <div class="info">${papersBig(items(h))}<span class="nm">${h.only?'<span class="oly">今日だけ</span>':''}${esc(nm(h,i+1))}</span>${noteHtml(h)}</div>
       ${!isToday()?'':sk?`<button class="chk" data-unskip="${esc(h.id)}" style="font-size:13px">配らない<br><small>戻す</small></button>`:`<button class="chk" data-done="${esc(h.id)}">${dn?'済':'完了'}</button>`}</li>`;
 }
 let bvB=null; // マンションの一覧（画面いっぱい）
@@ -826,6 +865,7 @@ function openForm(id,latlng,opt={}){
       <div class="posrow"><button type="button" class="sm" data-pm="-1" aria-label="順番を前へ">−</button><input id="fPos" type="number" inputmode="numeric" min="1" max="${max}" value="${pos}"><button type="button" class="sm" data-pm="1" aria-label="順番を後ろへ">＋</button></div>
       <small id="posInfo"></small></div>
     <div class="f" style="margin-bottom:12px;font-size:14px;font-weight:700">休止（入院・旅行など）<div id="fStop"></div></div>
+    <label class="f">地域（地域チラシ用。ふつうは「自動」のまま）<select id="fArea"><option value="">自動（${esc(flyArea({...(h||latlng),id:h?h.id:null,fa:null})||'不明')}）</option>${flyAreas().map(a=>`<option ${h&&h.fa===a?'selected':''}>${esc(a)}</option>`).join('')}</select></label>
     <label class="f">配り始める日（新しいお客さん。もう配っているなら空のまま）<span class="strow"><input type="date" id="fStart" value="${h&&h.start?h.start:''}" min="${tkey()}"><button type="button" class="sm" id="fStartClr">空にする</button></span></label>
     <h3>配る新聞</h3><div id="fItems"></div>
     <h3 style="font-size:13px;color:var(--sub)">タップして新聞を追加</h3>
@@ -910,6 +950,8 @@ $('#sheetBox').addEventListener('click',async e=>{
   // 部数の画面
   if(b.dataset.pf!=null){const k=b.dataset.pf;pf.has(k)?pf.delete(k):pf.add(k);openCount();render();return}
   if(b.id==='cClr'){pf.clear();openCount();render();return}
+  if(b.dataset.fly){const k=vdate(),a=b.dataset.fly,f=S.set.fly||(S.set.fly={}),on=f[k]||[];
+    f[k]=on.includes(a)?on.filter(x=>x!==a):flyAreas().filter(x=>x===a||on.includes(x));if(!f[k].length)delete f[k];save();openFly();render();return}
   if(b.id==='cClose'||b.id==='lgClose'){closeSheet();return}
   if(b.id==='sLog'){openLog();return}
   if(b.dataset.lgfix){openLogEdit(b.dataset.lgfix);return}
@@ -934,6 +976,7 @@ $('#sheetBox').addEventListener('click',async e=>{
       if(bld){h.bld=bld;const o=S.houses.find(x=>x.bld===bld);if(o){h.lat=o.lat;h.lng=o.lng}}else delete h.bld; // 同じ建物は同じ場所
       if(editing.stop)h.stop={from:editing.stop.from,to:editing.stop.to||''};
       if(editing.only)h.only=editing.only;else delete h.only;
+      {const av=$('#fArea').value;if(av)h.fa=av;else delete h.fa}
       {const sv=$('#fStart').value;if(sv&&sv>=tkey())h.start=sv;else delete h.start}
       const pos=Math.min(Math.max(1,parseInt($('#fPos').value)||S.houses.length+1),S.houses.length+1);
       S.houses.splice(pos-1,0,h);
@@ -1170,7 +1213,7 @@ function checkNear(){
   const h=cand.h,n=r.indexOf(h)+1;
   if(S.set.auto&&!h.bld&&me.acc<=Math.max(rad*2,20)&&!skipAuto.has(h.id)){B.classList.remove('show');setDone(h.id,true);return}
   B.dataset.id=h.id;
-  B.innerHTML=`<p>${papersBig(items(h))}<b>${n}番 ${h.bld?esc(bLabel(h.bld))+' ':''}${esc(nm(h,n))}</b> の近くです<small>約${Math.round(cand.d)}m（誤差 ±${me.acc}m）</small></p><button class="big" data-done="${esc(h.id)}">完了</button>`;
+  B.innerHTML=`<p>${papersBig(items(h))}<b>${n}番 ${h.bld?esc(bLabel(h.bld))+' ':''}${esc(nm(h,n))}</b> の近くです${flyTag(h)}<small>約${Math.round(cand.d)}m（誤差 ±${me.acc}m）</small></p><button class="big" data-done="${esc(h.id)}">完了</button>`;
   B.classList.add('show');
 }
 
@@ -1203,6 +1246,7 @@ document.addEventListener('click',async e=>{
     case 'lockT':S.set.lock=!S.set.lock;save();render();toast(S.set.lock?'🔒 完了ロックしました。行や完了を触っても完了になりません':'ロックを外しました。完了できます');break;
     case 'bvAll':{const hs=route().filter(pfMatch).filter(h=>h.bld===bvB&&!handled(h.id));bulkDone(hs.map(h=>h.id));break}
     case 'todayAdd':openTodayAdd();break;
+    case 'flyB':openFly();break;
     case 'dEnd':{const L=logT();if(!L.s)break;const r=route(),left=r.filter(h=>!handled(h.id)).length;
       if(await ask(left?`まだ ${left} 軒残っています。今の時刻で配達を終わりにしますか？（このあと完了を戻しても時間は変わりません）`:'配達を終わりにしますか？このあと完了を戻したり付けたりしても、時間は変わりません。','終える')){if(!L.e)L.e=Date.now();L.n=r.filter(h=>isDone(h.id)).length;L.fin=true;save();render();toast(`配達を終えました ${fmtDur(L.e-L.s)}`)}break}
     case 'dQuit':{const v=await ask('今日の配達をやめますか？配達時間の記録を消します。このあと完了を押しても、「配達開始」を押すまで時間は計りません。','時間だけ消す','完了も全部外す');
